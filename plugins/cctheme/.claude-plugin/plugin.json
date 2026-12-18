@@ -1,0 +1,13 @@
+{
+  "name": "cctheme",
+  "version": "1.0.0",
+  "description": "Claude-chan backdrops for the Claude desktop app's Code tab: 25 paintings that follow the time of day and the season, traced into one full-size vector backdrop, with a chibi Claude in the other gap who follows your session",
+  "author": {
+    "name": "yuyyuOfficial",
+    "url": "https://github.com/yuyyuOfficial"
+  },
+  "homepage": "https://github.com/yuyyuOfficial/Claude-Code-Theme",
+  "repository": "https://github.com/yuyyuOfficial/Claude-Code-Theme",
+  "license": "MIT AND CC-BY-NC-SA-4.0",
+  "keywords": ["claude-code", "theme", "mod", "backdrop", "claude-chan", "chibi", "anime"]
+}

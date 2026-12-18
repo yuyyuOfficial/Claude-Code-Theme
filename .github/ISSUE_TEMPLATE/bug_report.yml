@@ -1,0 +1,49 @@
+name: Bug report / 问题报告
+description: Something doesn't look or work right. / 画面或功能不对。
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! A screenshot helps more than anything. / 感谢反馈！附一张截图最有帮助。
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / 发生了什么？
+      description: What you saw, and what you expected. / 你看到了什么，原本期望什么。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      placeholder: |
+        1. /cctheme night
+        2. ...
+  - type: input
+    id: look
+    attributes:
+      label: Look / 主题
+      description: The look's id, e.g. `afternoon`. / 主题 id，例如 `afternoon`。
+  - type: input
+    id: claude-code
+    attributes:
+      label: Claude Code version / Claude Code 版本
+      description: Type `/status` in the Code tab and copy the "Claude Code" line. / 在 Code 标签页输入 `/status`，复制「Claude Code」那一行。
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and window size / 系统与窗口大小
+      placeholder: Windows 11, maximized 1920×1080, both side panels open
+  - type: textarea
+    id: settings
+    attributes:
+      label: Output of `/cctheme` / `/cctheme` 的输出
+      description: It lists your settings. / 里面有你的全部设置。
+      render: text
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot / 截图

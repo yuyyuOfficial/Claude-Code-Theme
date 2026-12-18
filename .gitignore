@@ -1,0 +1,14 @@
+# dependencies and local output
+node_modules/
+.preview/
+
+# mod type definitions written by Claude Code tooling
+plugins/cctheme/.claude-plugin/types/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/

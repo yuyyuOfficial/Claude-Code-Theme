@@ -1,0 +1,14 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+
+# generated vector art: collapsed in diffs, left out of language stats
+plugins/cctheme/hooks/scenes/*.ts linguist-generated=true
+plugins/cctheme/hooks/chibi/*.ts linguist-generated=true
+# third-party file, copied unchanged
+plugins/cctheme/hooks/make-colors.js linguist-vendored=true
+plugins/cctheme/hooks/make-colors.d.ts linguist-vendored=true

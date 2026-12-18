@@ -1,0 +1,385 @@
+// Looks beyond the nine of hooks/looks.ts. Each one is a 1536x1024 master
+// painting, traced into hooks/scenes/<id>.ts, and listed here with its palette
+// and its place in the day. hooks/looks.ts adds these to its nine, and
+// /cctheme auto mixes them in by `when`.
+//
+// One block per look, as below. register.tsx, looks.ts and schedule.ts read
+// this file and need no change when a look is added.
+import type { Spec } from './spec'
+import * as afternoon from './scenes/afternoon'
+import * as autumn from './scenes/autumn'
+import * as cafe from './scenes/cafe'
+import * as ceramics from './scenes/ceramics'
+import * as doze from './scenes/doze'
+import * as drizzle from './scenes/drizzle'
+import * as frost from './scenes/frost'
+import * as garden from './scenes/garden'
+import * as iced from './scenes/iced'
+import * as kotatsu from './scenes/kotatsu'
+import * as moon from './scenes/moon'
+import * as morning from './scenes/morning'
+import * as rainnight from './scenes/rainnight'
+import * as seaside from './scenes/seaside'
+import * as stargaze from './scenes/stargaze'
+import * as wisteria from './scenes/wisteria'
+
+// Through the day, then by season within a slot.
+export const EXTRA: Spec[] = [
+  {
+    id: 'garden',
+    title: '清晨·阳台浇花',
+    en: {
+      title: 'Balcony garden',
+      alt: 'Claude-chan in a cardigan watering potted herbs on a sunny balcony in the morning, fading into blank paper',
+    },
+    name: '浇花',
+    mode: 'light',
+    alt: 'Claude 娘穿着开衫，清晨在洒满阳光的阳台上给盆栽香草浇水，画面渐隐成留白纸面',
+    scene: garden,
+    roles: { accent: '#c2561f', danger: '#b3392f', success: '#4f7d32', warning: '#9c6a12', pro: '#5b6fa0' },
+    anchors: {
+      'surface-1': '#f2f4ee',
+      'surface-2': '#f8f9f5',
+      'text-primary': '#1e231a',
+      'text-secondary': '#434a3c',
+      'text-muted': '#565e4f',
+    },
+    glass: { blur: 14, tint: '#f2f4ee', opacity: 0.42 },
+    when: { slot: 'morning' },
+  },
+  {
+    id: 'frost',
+    title: '冬晨·霜窗可可',
+    en: {
+      title: 'Frosted window',
+      alt: 'Claude-chan wrapped in a plaid blanket drawing a flower on a frosted window at dawn, cocoa in hand, fading into rose-white paper',
+    },
+    name: '霜窗',
+    mode: 'light',
+    alt: 'Claude 娘裹着格子毯，拂晓时在结霜的窗上画一朵花，手里捧着可可，画面渐隐成玫瑰白纸面',
+    scene: frost,
+    roles: { accent: '#c4521f', danger: '#b2343a', success: '#4b7a5a', warning: '#9a6512', pro: '#6a5a9c' },
+    anchors: {
+      'surface-1': '#f5eff0',
+      'surface-2': '#faf6f7',
+      'text-primary': '#271d20',
+      'text-secondary': '#4f4246',
+      'text-muted': '#625458',
+    },
+    glass: { blur: 14, tint: '#f5eff0', opacity: 0.42 },
+    when: { slot: 'morning', seasons: ['winter'] },
+  },
+  {
+    id: 'ceramics',
+    title: '晨窑·青瓷验釉',
+    en: {
+      title: 'Celadon kiln',
+      alt: 'Claude-chan in a pottery apron holding a celadon bowl up to the morning light to check its glaze, fading into peach paper',
+    },
+    name: '青瓷',
+    mode: 'light',
+    alt: 'Claude 娘系着制陶围裙，把一只青瓷碗举向晨光查看釉色，画面渐隐成桃色纸面',
+    scene: ceramics,
+    roles: { accent: '#c2561f', danger: '#b3392f', success: '#4f7d32', warning: '#9c6a12', pro: '#5b6fa0' },
+    anchors: {
+      'surface-1': '#f2ddcd',
+      'surface-2': '#f2e5db',
+      'text-primary': '#2b1d11',
+      'text-secondary': '#56402d',
+      'text-muted': '#6b5340',
+    },
+    glass: { blur: 14, tint: '#f2ddcd', opacity: 0.42 },
+    when: { slot: 'morning' },
+  },
+  {
+    id: 'morning',
+    title: '清晨·睡衣早餐',
+    en: {
+      title: 'Breakfast in pajamas',
+      alt: 'Claude-chan in pajamas, half awake, biting into toast in the morning sun, fading into blank paper',
+    },
+    name: '早餐',
+    mode: 'light',
+    alt: 'Claude 娘穿着睡衣，半梦半醒地在晨光里咬一口吐司，画面渐隐成留白纸面',
+    scene: morning,
+    roles: { accent: '#c2561f', danger: '#b3392f', success: '#4f7d32', warning: '#9c6a12', pro: '#5b6fa0' },
+    anchors: {
+      'surface-1': '#f9f1e9',
+      'surface-2': '#fdf8f3',
+      'text-primary': '#271f16',
+      'text-secondary': '#504234',
+      'text-muted': '#645647',
+    },
+    glass: { blur: 14, tint: '#f9f1e9', opacity: 0.42 },
+    when: { slot: 'morning' },
+  },
+  {
+    id: 'iced',
+    title: '夏日·午后冰饮',
+    en: {
+      title: 'Iced tea',
+      alt: 'Claude-chan in a white summer dress cooling her cheek with a glass of iced tea on a shaded veranda, fading into pale aqua paper',
+    },
+    name: '冰饮',
+    mode: 'light',
+    alt: 'Claude 娘穿着白色夏裙，在阴凉的檐廊下用一杯冰茶贴着脸颊降温，画面渐隐成浅水蓝纸面',
+    scene: iced,
+    roles: { accent: '#c25a22', danger: '#b3392f', success: '#3f7d5a', warning: '#9a6a12', pro: '#3f6f9e' },
+    anchors: {
+      'surface-1': '#eef4f2',
+      'surface-2': '#f5f9f7',
+      'text-primary': '#18231f',
+      'text-secondary': '#3b4a45',
+      'text-muted': '#4f5f59',
+    },
+    glass: { blur: 14, tint: '#eef4f2', opacity: 0.42 },
+    when: { slot: 'day', seasons: ['summer'] },
+  },
+  {
+    id: 'afternoon',
+    title: '午后·窗边读书',
+    en: {
+      title: 'Afternoon reading',
+      alt: 'Claude-chan reading by a sunny window, the picture fading into blank paper',
+    },
+    name: '午后',
+    mode: 'light',
+    alt: 'Claude 娘在洒满阳光的窗边读书，画面渐隐成留白纸面',
+    scene: afternoon,
+    roles: { accent: '#c2561f', danger: '#b3392f', success: '#4f7d32', warning: '#9c6a12', pro: '#5b6fa0' },
+    anchors: {
+      'surface-1': '#f6ede5',
+      'surface-2': '#f9f4ee',
+      'text-primary': '#281e15',
+      'text-secondary': '#514232',
+      'text-muted': '#655545',
+    },
+    glass: { blur: 14, tint: '#f6ede5', opacity: 0.42 },
+    when: { slot: 'day' },
+  },
+  {
+    id: 'autumn',
+    title: '秋日·红叶',
+    en: {
+      title: 'Red maples',
+      alt: 'Claude-chan in a scarf sipping hot cider on a bench under red maples, fading into blank paper',
+    },
+    name: '红叶',
+    mode: 'light',
+    alt: 'Claude 娘围着围巾，坐在红枫下的长椅上喝热苹果酒，画面渐隐成留白纸面',
+    scene: autumn,
+    roles: { accent: '#c2561f', danger: '#b3392f', success: '#4f7d32', warning: '#9c6a12', pro: '#5b6fa0' },
+    anchors: {
+      'surface-1': '#f6e9dc',
+      'surface-2': '#f8efe7',
+      'text-primary': '#2a1e10',
+      'text-secondary': '#55412b',
+      'text-muted': '#69543f',
+    },
+    glass: { blur: 14, tint: '#f6e9dc', opacity: 0.42 },
+    when: { slot: 'day', seasons: ['autumn'] },
+  },
+  {
+    id: 'cafe',
+    title: '咖啡店·打工',
+    en: {
+      title: 'Cafe shift',
+      alt: 'Claude-chan in an apron pouring latte art behind a cafe counter, fading into cream paper',
+    },
+    name: '咖啡店',
+    mode: 'light',
+    alt: 'Claude 娘系着围裙，在咖啡店吧台后拉花，画面渐隐成奶油色纸面',
+    scene: cafe,
+    roles: { accent: '#c2561f', danger: '#b3392f', success: '#4f7d32', warning: '#9c6a12', pro: '#5b6fa0' },
+    anchors: {
+      'surface-1': '#f3e6db',
+      'surface-2': '#f5ede6',
+      'text-primary': '#2b1d11',
+      'text-secondary': '#56402d',
+      'text-muted': '#6b5340',
+    },
+    glass: { blur: 14, tint: '#f3e6db', opacity: 0.42 },
+    when: { slot: 'day' },
+  },
+  {
+    id: 'drizzle',
+    title: '雨天·毛毯热茶',
+    en: {
+      title: 'Blanket and tea',
+      alt: 'Claude-chan in a cardigan, a knit blanket over her knees, holding a warm cup of tea by a rainy window, fading into grey-blue paper',
+    },
+    name: '毛毯',
+    mode: 'light',
+    alt: 'Claude 娘穿着开衫，膝上盖着针织毯，在下雨的窗边捧着一杯热茶，画面渐隐成灰蓝纸面',
+    scene: drizzle,
+    roles: { accent: '#c2561f', danger: '#b3392f', success: '#4f7d32', warning: '#9c6a12', pro: '#5b6fa0' },
+    anchors: {
+      'surface-1': '#e0e5ed',
+      'surface-2': '#e7ebef',
+      'text-primary': '#1b2129',
+      'text-secondary': '#3c4653',
+      'text-muted': '#4f5a67',
+    },
+    glass: { blur: 14, tint: '#e0e5ed', opacity: 0.42 },
+    when: { slot: 'day' },
+  },
+  {
+    id: 'wisteria',
+    title: '春暮·紫藤',
+    en: {
+      title: 'Wisteria',
+      alt: 'Claude-chan touching a hanging cluster of wisteria under a trellis on a spring evening, fading into lilac paper',
+    },
+    name: '紫藤',
+    mode: 'light',
+    alt: 'Claude 娘在春日傍晚的花架下伸手触碰垂下的紫藤，画面渐隐成淡紫纸面',
+    scene: wisteria,
+    roles: { accent: '#c2521f', danger: '#b0343a', success: '#4f7a46', warning: '#98640f', pro: '#6e4f9e' },
+    anchors: {
+      'surface-1': '#f3eff5',
+      'surface-2': '#f8f5f9',
+      'text-primary': '#251d2b',
+      'text-secondary': '#4b4054',
+      'text-muted': '#5e5367',
+    },
+    glass: { blur: 14, tint: '#f3eff5', opacity: 0.42 },
+    when: { slot: 'dusk', seasons: ['spring'] },
+  },
+  {
+    id: 'seaside',
+    title: '夏暮·海堤',
+    en: {
+      title: 'Sea wall',
+      alt: 'Claude-chan in a sundress sitting on a sea wall at sunset, the sea wind in her hair, fading into rose-sand paper',
+    },
+    name: '海堤',
+    mode: 'light',
+    alt: 'Claude 娘穿着吊带裙，夕阳下坐在海堤上，海风吹起她的头发，画面渐隐成玫瑰沙色纸面',
+    scene: seaside,
+    roles: { accent: '#bf4a1c', danger: '#a8302e', success: '#3f7560', warning: '#94600e', pro: '#5a5a9a' },
+    anchors: {
+      'surface-1': '#f6e7e0',
+      'surface-2': '#faf1ed',
+      'text-primary': '#2b1b1e',
+      'text-secondary': '#553a40',
+      'text-muted': '#684d52',
+    },
+    glass: { blur: 14, tint: '#f6e7e0', opacity: 0.42 },
+    when: { slot: 'dusk', seasons: ['summer'] },
+  },
+  {
+    id: 'rainnight',
+    title: '雨夜·街灯伞下',
+    en: {
+      title: 'Rainy night',
+      alt: 'Claude-chan under a clear umbrella at a bus stop on a rainy night, holding out a hand to feel for drops, fading into dark paper',
+    },
+    name: '雨夜',
+    mode: 'dark',
+    alt: 'Claude 娘雨夜撑着透明伞站在公交站，伸手去接雨滴，画面渐隐成深色纸面',
+    scene: rainnight,
+    roles: { accent: '#e8874a', danger: '#e2675e', success: '#7fc48f', warning: '#e0b45c', pro: '#9fb3f0' },
+    anchors: {
+      'surface-1': '#152937',
+      'surface-2': '#192e3d',
+      'surface-3': '#1c3241',
+      'text-primary': '#e6eef3',
+      'text-secondary': '#c0ccd5',
+      'text-muted': '#97a5b0',
+    },
+    glass: { blur: 14, tint: '#132634', opacity: 0.42 },
+    when: { slot: 'evening' },
+  },
+  {
+    id: 'kotatsu',
+    title: '冬夜·被炉蜜柑',
+    en: {
+      title: 'Kotatsu',
+      alt: 'Claude-chan in a padded jacket peeling a mandarin at a kotatsu on a snowy night, fading into dark paper',
+    },
+    name: '被炉',
+    mode: 'dark',
+    alt: 'Claude 娘穿着棉袄，雪夜里坐在被炉边剥蜜柑，画面渐隐成深色纸面',
+    scene: kotatsu,
+    roles: { accent: '#ec8a48', danger: '#ec6a5e', success: '#8cc48a', warning: '#e8b85a', pro: '#c79be0' },
+    anchors: {
+      'surface-1': '#33231f',
+      'surface-2': '#392924',
+      'surface-3': '#3d2c27',
+      'text-primary': '#f4e9e1',
+      'text-secondary': '#d6c6bc',
+      'text-muted': '#b3a399',
+    },
+    glass: { blur: 14, tint: '#301f1d', opacity: 0.42 },
+    when: { slot: 'evening', seasons: ['winter'] },
+  },
+  {
+    id: 'moon',
+    title: '秋夜·赏月',
+    en: {
+      title: 'Moon viewing',
+      alt: 'Claude-chan with a cup of tea on a veranda under the full moon, pampas grass and moon dumplings beside her, fading into dark paper',
+    },
+    name: '赏月',
+    mode: 'dark',
+    alt: 'Claude 娘在满月下的檐廊上捧着一杯茶，身旁放着芒草和月见团子，画面渐隐成深色纸面',
+    scene: moon,
+    roles: { accent: '#e8874a', danger: '#e86a5e', success: '#8cc48a', warning: '#e8c15a', pro: '#b49be6' },
+    anchors: {
+      'surface-1': '#232840',
+      'surface-2': '#272c45',
+      'surface-3': '#2a2f48',
+      'text-primary': '#f1ede4',
+      'text-secondary': '#ccc8c0',
+      'text-muted': '#a7a49f',
+    },
+    glass: { blur: 14, tint: '#20243b', opacity: 0.42 },
+    when: { slot: 'evening', seasons: ['autumn'] },
+  },
+  {
+    id: 'doze',
+    title: '深夜·伏案小睡',
+    en: {
+      title: 'Dozing off',
+      alt: 'Claude-chan asleep on her arms over an open book under a desk lamp, a black cat curled at her elbow, fading into dark paper',
+    },
+    name: '小睡',
+    mode: 'dark',
+    alt: 'Claude 娘在台灯下枕着手臂趴在摊开的书上睡着了，一只黑猫蜷在她肘边，画面渐隐成深色纸面',
+    scene: doze,
+    roles: { accent: '#e8874a', danger: '#e2675e', success: '#86c39a', warning: '#e0b45c', pro: '#a8b4e8' },
+    anchors: {
+      'surface-1': '#1c2625',
+      'surface-2': '#212c2b',
+      'surface-3': '#25302f',
+      'text-primary': '#ebeee9',
+      'text-secondary': '#c7ccc6',
+      'text-muted': '#9fa69f',
+    },
+    glass: { blur: 14, tint: '#1a2423', opacity: 0.42 },
+    when: { slot: 'late' },
+  },
+  {
+    id: 'stargaze',
+    title: '深夜·屋顶观星',
+    en: {
+      title: 'Stargazing',
+      alt: 'Claude-chan on a rooftop beside a brass telescope, looking up at the Milky Way on a summer night, fading into dark paper',
+    },
+    name: '观星',
+    mode: 'dark',
+    alt: 'Claude 娘夏夜在屋顶的黄铜望远镜旁仰望银河，画面渐隐成深色纸面',
+    scene: stargaze,
+    roles: { accent: '#ec8a48', danger: '#e86a5e', success: '#8cc48a', warning: '#e8b85a', pro: '#b49be6' },
+    anchors: {
+      'surface-1': '#1f2440',
+      'surface-2': '#242a47',
+      'surface-3': '#282e4c',
+      'text-primary': '#eef0f7',
+      'text-secondary': '#c9cde0',
+      'text-muted': '#a2a8c0',
+    },
+    glass: { blur: 14, tint: '#1d2139', opacity: 0.42 },
+    when: { slot: 'late', seasons: ['summer'] },
+  },
+]

@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# The token can read this repository and nothing more.
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels the run still going for it; a run on
+# main, or one started by hand, goes on to the end.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Validate and test the mod (Claude Code ${{ matrix.claude }}, ${{ matrix.os }})
+    # GitHub-hosted machines, a fresh one for every job: nothing a pull request
+    # runs is kept, and it runs on no one's own computer.
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest Claude Code the README supports, and the newest
+        claude: ['2.1.326', latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      CLAUDE_CODE_VERSION: ${{ matrix.claude }}
+      DISABLE_AUTOUPDATER: '1'
+      DISABLE_TELEMETRY: '1'
+    defaults:
+      run:
+        # bash everywhere (Git Bash on Windows): a failing command fails the step
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # nothing after checkout talks to GitHub: keep the token off the disk
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install Claude Code
+        run: |
+          npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+          version="$(claude --version)"
+          echo "claude: $(command -v claude), $version"
+          if [ "$CLAUDE_CODE_VERSION" != latest ] && [ "${version%% *}" != "$CLAUDE_CODE_VERSION" ]; then
+            echo "::error::installed Claude Code reports '$version', not $CLAUDE_CODE_VERSION"
+            exit 1
+          fi
+
+      - name: Validate the marketplace and the plugin
+        run: |
+          claude plugin validate .
+          claude plugin validate plugins/cctheme
+
+      - name: Run the mod's tests
+        run: claude plugin test plugins/cctheme
+
+  # One check that stands for the whole matrix, for main's rules to require:
+  # it passes only when every job above passed.
+  all:
+    name: All checks passed
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job of the matrix passed
+        env:
+          RESULT: ${{ needs.test.result }}
+        run: |
+          echo "the matrix: $RESULT"
+          [ "$RESULT" = success ]

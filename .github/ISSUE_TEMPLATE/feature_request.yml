@@ -1,0 +1,15 @@
+name: Idea or request / 想法与建议
+description: A new scene, a setting, a better way. / 新场景、新设置或更好的做法。
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like? / 你想要什么？
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why? / 为什么？
+      description: The situation it would help with. / 它能帮上什么场合。
