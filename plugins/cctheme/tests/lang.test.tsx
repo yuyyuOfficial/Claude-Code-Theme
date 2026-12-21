@@ -575,10 +575,12 @@ test('every picture is said in both languages: a Chinese alt for the Chinese int
 })
 
 test('in English every reply, toast and log line is in English, whatever is asked and pressed', async ($, on) => {
-  const { kept, toasts, logs, app } = world(on)
-  // a first session in English: its first word is English too
+  const { kept, toasts, logs, app, clock } = world(on)
+  // a first session in English: its first word, once the backdrop is drawn, is English too
   kept.set('lang', 'en')
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await (await $.ui.mount(backdrop('desktop', 'night'))).unmount()
+  await clock.advance(2000)
   expect(toasts).toHaveLength(1)
   expect(toasts[0]!.startsWith('CCTheme follows the time of day: it is 12:00 on 1 December (UTC')).toBe(true)
   expect(toasts[0]!.endsWith('), Day in winter. If that is wrong, set your time zone: /cctheme tz +8')).toBe(true)
@@ -686,8 +688,10 @@ test('the English list: each look\'s id and English title, no Chinese name even 
 })
 
 test('in Chinese the way to English is said: a line of the first-run note, the list\'s last line, the description\'s start', async ($, on) => {
-  const { toasts, described } = world(on)
+  const { toasts, described, clock } = world(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await (await $.ui.mount(backdrop('desktop', 'night'))).unmount()
+  await clock.advance(2000)
 
   expect(toasts).toHaveLength(1)
   expect(toasts[0]!.startsWith('CCTheme 跟着时间换主题，现在按 12 月 1 日 12:00')).toBe(true)
@@ -699,8 +703,12 @@ test('in Chinese the way to English is said: a line of the first-run note, the l
 })
 
 test('in Chinese a reply, a toast or the description names each command by its Chinese word: only the way to English is in English', async ($, on) => {
-  const { toasts, described } = world(on)
+  const { toasts, described, clock } = world(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  // the first-run note among them
+  await (await $.ui.mount(backdrop('desktop', 'night'))).unmount()
+  await clock.advance(2000)
+  expect(toasts).toHaveLength(1)
   const said: string[] = []
 
   for (const args of [

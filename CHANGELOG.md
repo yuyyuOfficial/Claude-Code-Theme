@@ -3,6 +3,24 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-22
+
+### Changed / 变更
+
+- Sessions start up to a second sooner: each look is worked out when it is first shown. /
+  会话启动最多快约一秒：每套主题用到时才计算。
+- Drawing Claude's replies no longer calls the plugin. / 绘制 Claude 的回复时不再调用插件。
+
+### Fixed / 修复
+
+- Changing the range during the demo no longer stops it or replaces the pinned look. /
+  轮播时改「范围」，不再打断轮播，也不再换掉固定的主题。
+- The first-run note about the time waits for the backdrop and stays 20 seconds; `claude -p` no longer uses it up. /
+  首次的时间提示等背景画出来才弹，停留 20 秒；`claude -p` 不会再把它用掉。
+- A damaged settings file no longer makes the plugin disappear: it starts on the defaults and says which file to
+  delete. / 设置文件损坏时插件不再整个消失：先用默认设置，并说明要删哪个文件。
+- A button or a command that fails says why. / 按钮或命令没做成时会说明原因。
+
 ## [1.0.0] - 2026-12-18
 
 ### Added / 新增
@@ -33,4 +51,5 @@ All notable changes to this project are documented here. The format follows
 - `tools/preview.ts` shows every look in a window offline, without the desktop app. / `tools/preview.ts`
   不开桌面应用，也能离线看每套主题在窗口里的样子。
 
+[1.0.1]: https://github.com/yuyyuOfficial/Claude-Code-Theme/releases/tag/v1.0.1
 [1.0.0]: https://github.com/yuyyuOfficial/Claude-Code-Theme/releases/tag/v1.0.0

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yuyyuOfficial/Claude-Code-Theme/releases"><img src="https://img.shields.io/badge/version-1.0.0-c2561f?style=flat" alt="Version 1.0.0"></a>
+  <a href="https://github.com/yuyyuOfficial/Claude-Code-Theme/releases"><img src="https://img.shields.io/badge/version-1.0.1-c2561f?style=flat" alt="Version 1.0.1"></a>
   <a href="#install"><img src="https://img.shields.io/badge/Claude%20Code-%E2%89%A5%202.1.326-d97757?style=flat" alt="Claude Code 2.1.326 or later"></a>
   <a href="https://github.com/yuyyuOfficial/Claude-Code-Theme/actions/workflows/ci.yml"><img src="https://github.com/yuyyuOfficial/Claude-Code-Theme/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-2f6fb0?style=flat" alt="Code: MIT"></a>
@@ -126,7 +126,7 @@ In the order auto mode walks through the day; a season in brackets means the loo
 **You need**
 
 - The Claude desktop app, in a local session on the **Code tab** (mods don't run in WSL or SSH sessions).
-- Its built-in Claude Code **2.1.326 or later** (type `/status` in the Code tab to see it). This release was tested on 2.1.326, 2.1.337, 2.1.345 and 2.1.352.
+- Its built-in Claude Code **2.1.326 or later** (type `/status` in the Code tab to see it). This release was tested on 2.1.326, 2.1.352 and 2.1.354.
 - One theme mod at a time: the one set last wins.
 
 **Option 1: let Claude install it**
@@ -237,7 +237,7 @@ The right-click menu has the same items. The look and the settings are shared by
 | Late | 23–5 | code, detective, doze | summer: stargaze |
 
 - **A new install starts in auto mode.** Pick a look, Random or Next and it is pinned; Auto or `/cctheme auto` brings auto back.
-- **The time is the clock of the machine the session runs on.** On its first start the plugin shows the time it read; if that is wrong (a cloud session runs on UTC), set your offset once: `/cctheme tz -5`.
+- **The time is the clock of the machine the session runs on.** The first time the desktop app draws the backdrop, a note shows the time the plugin read; if that is wrong (a cloud session runs on UTC), set your offset once: `/cctheme tz -5`.
 - At the start of each part of the day it picks a look from that part's group and keeps it until the next; seasons are northern-hemisphere.
 - **Range does not reach auto mode**: the looks of morning, day and dusk are all light, those of evening and late night all dark, and auto goes by the part of the day alone. For dark looks all day, use Random or pin one.
 
