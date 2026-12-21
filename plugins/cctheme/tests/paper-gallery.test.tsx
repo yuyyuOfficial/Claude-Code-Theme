@@ -60,11 +60,21 @@ const PANE = {
   },
 } as const
 
+const backdrop = (scene: string) =>
+  ({
+    plugin: 'cctheme',
+    component: 'Backdrop',
+    requestId: 'backdrop',
+    surface: 'desktop',
+    props: { scene, plugin: 'cctheme', glass: { blur: 14, opacity: 0.42 } },
+  }) as const
+
 // The engine beneath: a clock, the store, the theme, toasts and the log.
 // `refuse`: a set that fails at the call, for an Error (the hook that throws it is skipped, and nothing else beneath
 // answers theme.set in a test, so the call throws as refuseStyle's does), or that the app answers as not drawn, for a
 // reason; neither is on the record. `onSet`: what happens elsewhere once a set is drawn. `onWrite`: what happens
-// elsewhere once a value is written. `refuseRead`: a read of the store that fails, for the reason given.
+// elsewhere once a value is written. `refuseRead` and `refuseWrite`: a read or a write of the store that fails, for the
+// reason given.
 type WorldOptions = {
   refuseStyle?: boolean
   now?: number
@@ -72,6 +82,7 @@ type WorldOptions = {
   onSet?: (call: SetCall) => void
   onWrite?: (key: string, value: unknown) => void
   refuseRead?: (key: string) => string | undefined
+  refuseWrite?: (key: string) => string | undefined
 }
 
 // What 2.1.326 answers a theme with a style, word for word: its own refusal of an attribute it does not know. Denied
@@ -86,10 +97,16 @@ function world(on: On, options: WorldOptions = {}) {
   // the lines of the log the transcript shows: those not for the debug log alone
   const notices: string[] = []
   const opened: string[] = []
+  // the command, each time it is registered
+  const described: string[] = []
   const kept = new Map<string, unknown>()
   const clock = mock.clock(on, { now: options.now ?? at(12) })
 
-  on('command.register', () => ({ value: { command: 'cctheme' } }))
+  on('command.register', (_, e) => {
+    described.push((e as { description: string }).description)
+
+    return { value: { command: 'cctheme' } }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('theme.set', (_, e) => {
     const call = e as SetCall
@@ -122,6 +139,11 @@ function world(on: On, options: WorldOptions = {}) {
   })
   on('store.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
+    const refusal = options.refuseWrite?.(key)
+
+    if (refusal !== undefined) {
+      return { deny: refusal }
+    }
     kept.set(key, value)
     options.onWrite?.(key, value)
 
@@ -146,7 +168,7 @@ function world(on: On, options: WorldOptions = {}) {
     return { value: { isPlaced: true } }
   })
 
-  return { sets, toasts, logs, notices, opened, kept, clock }
+  return { sets, toasts, logs, notices, opened, described, kept, clock }
 }
 
 // Every value of a style, its leaves counted as the app counts them.
@@ -873,7 +895,7 @@ test('a change another session makes while this one writes the pick it rolled at
   expect(sets.length).toBe(settled)
 })
 
-test('a change another session makes while this one writes that it has met the person, at its first start, is followed within thirty seconds', async ($, on) => {
+test('a change another session makes while this one writes that it has met the person, once its first backdrop is drawn, is followed within thirty seconds', async ($, on) => {
   let isCutIn = true
   const { sets, kept, clock } = world(on, {
     onWrite: key => {
@@ -886,9 +908,9 @@ test('a change another session makes while this one writes that it has met the p
   })
   kept.set('look', 'afternoon')
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  expect([isCutIn, sets.at(-1)?.backdrop?.scene, kept.get('look')]).toEqual([false, 'afternoon', 'night'])
+  await (await $.ui.mount(backdrop('afternoon'))).unmount()
   await clock.advance(2000)
-  expect(sets.at(-1)?.backdrop?.scene).toBe('afternoon')
+  expect([isCutIn, sets.at(-1)?.backdrop?.scene, kept.get('look')]).toEqual([false, 'afternoon', 'night'])
   await clock.advance(28_000)
   expect(sets.at(-1)?.backdrop?.scene).toBe('night')
   const settled = sets.length
@@ -953,6 +975,141 @@ test('a follow that fails part way is not taken as done: a failed read is tried 
   const settled = sets.length
   await clock.advance(20 * 60_000)
   expect(sets.length).toBe(settled)
+})
+
+// What Claude Code answers every read and write of a store file it cannot make sense of, word for word but for the
+// folder (2.1.326 and 2.1.354).
+const STORE_PATH = 'C:\\Users\\someone\\.claude\\plugins\\store\\cctheme_claude-code-theme-0123456789ab.json'
+const DAMAGED = `cctheme@claude-code-theme: store file ${STORE_PATH} is malformed (JSON Parse error: Unexpected EOF)`
+const DAMAGED_SAYS = {
+  zh: 'CCTheme 的设置文件坏了，读不出来，改了也存不下。删掉这个文件就能恢复，设置回到默认：',
+  en: "CCTheme's settings file is damaged: it can't be read, and changes can't be kept. Delete this file to fix it; the settings go back to the defaults:",
+}
+
+test('a store that cannot be read as the session starts costs neither the look, nor the row, nor /cctheme: they are there on the default settings, why is said once with the way out, and the store is followed as soon as it can be read', async ($, on) => {
+  let isDamaged = true
+  const refusal = () => (isDamaged ? DAMAGED : undefined)
+  const { sets, toasts, notices, described, kept, clock } = world(on, { refuseRead: refusal, refuseWrite: refusal })
+  const scene = () => sets.at(-1)?.backdrop?.scene ?? ''
+  // what the file held, which the session cannot know
+  kept.set('look', 'code')
+  kept.set('lang', 'en')
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  // auto, at noon: a look of the day; the picture and the row are drawn, and the command is there
+  const first = scene()
+  expect([LOOKS[first]?.when.slot, sets.length, described.length]).toEqual(['day', 1, 1])
+  const picture = await $.ui.mount(backdrop(first))
+  expect(await picture.find({ type: 'Svg' })).toBeDefined()
+  await picture.unmount()
+  const band = await $.ui.mount({ plugin: 'cctheme', surface: 'desktop', component: 'AbovePrompt', props: BAND })
+  expect(await band.find({ key: 'random' })).toBeDefined()
+
+  // one failed read is let pass; at the next, two seconds on, it is said: in both languages, since the one chosen is
+  // in the store, and once, however long it lasts
+  const says = `${DAMAGED_SAYS.zh}\n${DAMAGED_SAYS.en}\n${STORE_PATH}`
+  expect([notices, toasts]).toEqual([[], []])
+  await clock.advance(2000)
+  expect([notices, toasts]).toEqual([[says], [says]])
+  await clock.advance(3 * 60_000)
+  expect([notices.length, toasts.length, sets.length]).toEqual([1, 1, 1])
+
+  // the list says it before the rest; a command and a press that would keep something say it in place of doing nothing
+  const list = (await $.command.run(typed(''))).text ?? ''
+  expect([list.startsWith(`${says}\n\n`), list.includes('● auto')]).toEqual([true, true])
+  expect((await $.command.run(typed('snow'))).text).toBe(says)
+  await band.press({ key: 'random' })
+  expect([toasts.length, toasts.at(-1), scene(), kept.get('look')]).toEqual([2, says, first, 'code'])
+  await band.unmount()
+
+  // it can be read again: all of it is followed within two seconds, the language too, and changes are kept
+  isDamaged = false
+  await clock.advance(2000)
+  expect([scene(), described.length]).toEqual(['code', 2])
+  expect(((await $.command.run(typed('list'))).text ?? '').startsWith('CCTheme looks:')).toBe(true)
+  await $.command.run(typed('snow'))
+  expect([scene(), kept.get('look')]).toEqual(['snow', 'snow'])
+})
+
+test('a store that can no longer be read leaves a session as it was: its look, its settings and its language stay, one failed read is not said, and a file deleted starts anew on the defaults', async ($, on) => {
+  let failing = 0
+  const refusal = () => {
+    failing -= 1
+
+    return failing >= 0 ? DAMAGED : undefined
+  }
+  // five minutes before the day's looks give way to the dusk's
+  const { sets, toasts, notices, kept, clock } = world(on, { refuseRead: refusal, now: at(15, 55) })
+  const scene = () => sets.at(-1)?.backdrop?.scene ?? ''
+  const drawn = async () => {
+    const mounted = await $.ui.mount(backdrop('code'))
+    const svg = JSON.stringify(await mounted.find({ type: 'Svg' }))
+
+    await mounted.unmount()
+
+    return svg
+  }
+  for (const [key, value] of Object.entries({ look: 'code', lang: 'en', chibiNudge: 60, tall: 300, met: true })) {
+    kept.set(key, value)
+  }
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const before = await drawn()
+
+  // a file busy for a moment: nothing is said, and nothing changes
+  failing = 1
+  await clock.advance(4000)
+  expect([notices, toasts, sets.length, (await drawn()) === before]).toEqual([[], [], 1, true])
+
+  // damaged for good: said once, in the language chosen; the look pinned stays past the end of the part of the day, the
+  // picture is still drawn, and the settings are as they were
+  failing = Infinity
+  const says = `${DAMAGED_SAYS.en}\n${STORE_PATH}`
+  await clock.advance(4000)
+  expect([notices, toasts, (await drawn()) === before]).toEqual([[says], [says], true])
+  await clock.advance(10 * 60_000)
+  expect([notices.length, toasts.length, scene(), sets.length, (await drawn()).length > 100_000]).toEqual([1, 1, 'code', 1, true])
+  const list = (await $.command.run(typed(''))).text ?? ''
+  expect([list.startsWith(`${says}\n\nCCTheme looks:`), list.includes('● code'), list.includes('on, 300 px tall')]).toEqual([true, true, true])
+
+  // deleted, as the note says: the defaults, within two seconds and with no new session: auto, at dusk by now
+  kept.clear()
+  failing = 0
+  await clock.advance(2000)
+  expect([LOOKS[scene()]?.when.slot, (kept.get('pick') as { id: string }).id === scene()]).toEqual(['dusk', true])
+  expect(((await $.command.run(typed(''))).text ?? '').startsWith('CCTheme 主题：')).toBe(true)
+})
+
+test('a pick the store does not take is shown all the same, and rolled the same at the next look; a command or a press that fails says why', async ($, on) => {
+  let isLocked = true
+  let isFailing = false
+  const { sets, toasts, notices, kept, clock } = world(on, {
+    // what Claude Code answers a write while other sessions write
+    refuseWrite: () => (isLocked ? 'cctheme@claude-code-theme: $.store.set failed: Lock file is already being held' : undefined),
+    refuse: () => (isFailing ? new Error('theme.set: failed') : undefined),
+  })
+  const scene = () => sets.at(-1)?.backdrop?.scene ?? ''
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const first = scene()
+  expect([LOOKS[first]?.when.slot, kept.get('pick'), notices]).toEqual(['day', undefined, []])
+  isLocked = false
+  await clock.advance(10 * 60_000)
+  expect([sets.length, (kept.get('pick') as { id: string }).id]).toEqual([1, first])
+
+  // the write a press makes
+  isLocked = true
+  const band = await $.ui.mount({ plugin: 'cctheme', surface: 'desktop', component: 'AbovePrompt', props: BAND })
+  await band.press({ key: 'order' })
+  expect(toasts.length).toBe(1)
+  expect(toasts[0]!.startsWith('没做成：')).toBe(true)
+  expect(toasts[0]!).toContain('Lock file is already being held')
+  isLocked = false
+  // a theme.set that fails at the call
+  isFailing = true
+  expect(((await $.command.run(typed('snow'))).text ?? '').startsWith('没做成：')).toBe(true)
+  isFailing = false
+  await band.press({ key: 'order' })
+  expect(toasts.at(-1)!.startsWith('下一套：')).toBe(true)
+  await band.unmount()
 })
 
 test('a set that fails with the cards and without them is not taken for an app without style: it is said, and the cards come with the next look', STYLE_PROBE, async ($, on) => {

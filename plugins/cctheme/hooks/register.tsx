@@ -202,6 +202,9 @@ const SHARED_KEYS = [...SETTING_KEYS, LANG_KEY]
 const POSE_MS = 5_000
 const PROUD_MS = 40_000
 const DEMO_SECONDS = 6
+// How long a toast with a few lines to read stays, where the app's own four seconds are too short: the first-run note
+// (greet), and a store that cannot be read (cannotRead). A click takes it away sooner.
+const NOTE_MS = 20_000
 // How far into its motion a picture is drawn again at most (chibi.ts: aged). Past this it starts from the
 // beginning once, which keeps the number short in every animation it is written into.
 const PHASE_WRAP_MS = 10 * 60_000
@@ -221,6 +224,18 @@ async function storeNow($: EngineInterface): Promise<Map<string, string>> {
 
   return now
 }
+
+// A value as this session last took the store in (held), unset where it never did.
+function known(key: string): unknown {
+  const text = held?.get(key)
+
+  return text === undefined ? undefined : JSON.parse(text)
+}
+
+// The settings are read through this: the store as it is now, where a read that fails is its caller's to deal with; or,
+// while the whole store is closed to this session (unreadable), what it knows, so there is still a look, a row and
+// /cctheme.
+const reader = ($: EngineInterface): Get => async key => (unreadable === undefined ? $.store.get(key) : known(key))
 
 const asNumber = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined
@@ -343,9 +358,11 @@ const fallback = () => LOOKS[DEFAULT_LOOK]!
 // the day; when the part has just begun there is none, so one is rolled from
 // its group (in the range, when the group has looks in it) and kept, and every
 // session and check until the next part agrees. The roll is the part's own
-// (slotRoll), so sessions that find no pick at the same moment agree at once.
+// (slotRoll), so sessions that find no pick at the same moment agree at once,
+// and one the store does not take is shown all the same: it is rolled again as
+// it was at the next look.
 async function chosen($: EngineInterface, now: number): Promise<Choice> {
-  const get: Get = key => $.store.get(key)
+  const get = reader($)
   const stored = await get(LOOK_KEY)
 
   if (followsClock(stored)) {
@@ -365,7 +382,11 @@ async function chosen($: EngineInterface, now: number): Promise<Choice> {
     const last = typeof previous === 'object' && previous !== null && 'id' in previous ? previous.id : undefined
     const at = slotDay(moment)
     const id = pickOther(pool, typeof last === 'string' ? last : undefined, slotRoll(at))
-    await put($, PICK_KEY, { id, ...at })
+
+    // not while the store cannot be read: it may hold a pick this session does not know of
+    if (unreadable === undefined) {
+      await put($, PICK_KEY, { id, ...at }).catch(error => $.ui.log(`CCTheme: ${String(error)}`, { to: 'debug' }))
+    }
 
     return { look: LOOKS[id]!, isAuto: true }
   }
@@ -539,6 +560,47 @@ const keptOnly = (look: Look, reason: string | undefined) =>
 // A look named outright, or 换上 in the gallery: pinned, as it is in new sessions too.
 const pinnedSays = (look: Look) => say(lang, `换成「${look.title}」，已固定。`, `Now “${look.en.title}”, pinned.`)
 
+// What Claude Code says of a store file it cannot read (2.1.326 to 2.1.354): `store file <path> is malformed (<why>)`,
+// or `is unreadable (<why>)` where the system will not let it. A malformed one stays so, every read and write of it
+// refused, until the person deletes it; Claude Code then starts it anew, in open sessions too.
+const STORE_FILE = /store file (.+) is (malformed|unreadable) \(/
+
+// Why nothing can be read or kept, and the way out, with the file's path on a line of its own. In both languages where
+// the store has never been read here: which one the person chose is in it too.
+function unreadableSays(why: string): string {
+  const [, path, how] = STORE_FILE.exec(why) ?? []
+  const isDamaged = how === 'malformed'
+  const lines: Both = isDamaged
+    ? {
+      zh: 'CCTheme 的设置文件坏了，读不出来，改了也存不下。删掉这个文件就能恢复，设置回到默认：',
+      en: "CCTheme's settings file is damaged: it can't be read, and changes can't be kept. Delete this file to fix it; the settings go back to the defaults:",
+    }
+    : {
+      zh: 'CCTheme 读不了自己的设置，改了也存不下：',
+      en: "CCTheme can't read its settings, and changes can't be kept:",
+    }
+
+  return `${held === undefined ? `${lines.zh}\n${lines.en}` : lines[lang]}\n${isDamaged ? path : why}`
+}
+
+// Why a press or a command came to nothing.
+function failedSays(why: string): string {
+  return STORE_FILE.test(why) ? unreadableSays(why) : say(lang, `没做成：${why}`, `That didn't work: ${why}`)
+}
+
+// A Button's press: what it says is a toast, and so is why it failed, where it would have looked as if it did nothing.
+const pressed = ($: EngineInterface, press: () => Promise<unknown>) => async () => {
+  try {
+    const says = await press()
+
+    if (typeof says === 'string') {
+      $.ui.toast(says)
+    }
+  } catch (error) {
+    $.ui.toast(failedSays(String(error)))
+  }
+}
+
 // /cctheme 语言 with nothing after it, or a word it does not know: which language is on and the way to the other, in
 // both languages, the one on first; the other line is for whoever cannot read this one.
 function langUsage(amount: string | undefined): string {
@@ -610,8 +672,15 @@ let isFollowing = false
 let failed: { rev: unknown; at: number; wait: number } | undefined
 // The store as this session last took it in (followStore), its own writes since put in (put): each key's value as
 // text, absent and null alike. Taken as the session starts, before its first look is chosen, so nothing another
-// session writes meanwhile is in it; undefined until then, and while the store cannot be read.
+// session writes meanwhile is in it; undefined until then, and where the store could not be read then.
 let held: Map<string, string> | undefined
+// Why the store cannot be read, as Claude Code says it, and whether the person has been told (cannotRead); undefined
+// while it can. Its file is damaged, or closed to this session, and until that is put right every read and every write
+// fails. followStore goes on asking every SYNC_MS, and takes the store in whole once it answers.
+let unreadable: string | undefined
+let isToldUnreadable = false
+// Whether the first-run note is still to be said here (greet): this install has said none yet (MET_KEY).
+let isNew = false
 // A set this session still owes the screen: the last one failed at the call, or went without the cards for a reason
 // other than the build's (show). With `refused`, what retry asks for again, and when next, and how long it waits
 // after that.
@@ -633,8 +702,9 @@ let lastTheme: { text: string; result: ThemeResult } | undefined
 // outright leaves the screen, and the rows' paper (withoutCards), as they were. `onlyIfChanged`: not again when the
 // same theme stands, drawn or waiting.
 async function setTheme($: EngineInterface, argsFor: (veil: number) => ThemeSetArgs, look: Look, onlyIfChanged = false) {
-  const level = cardKept(await $.store.get(CARD_KEY))
-  const veil = asNumber(await $.store.get(VEIL_KEY)) ?? usualVeil(level)
+  const get = reader($)
+  const level = cardKept(await get(CARD_KEY))
+  const veil = asNumber(await get(VEIL_KEY)) ?? usualVeil(level)
   const args = level === undefined || styleRefused ? argsFor(veil) : withCards(argsFor(veil), look, level)
   const text = JSON.stringify(args)
 
@@ -662,7 +732,7 @@ async function setTheme($: EngineInterface, argsFor: (veil: number) => ThemeSetA
 
     return keep(text, result)
   } catch (error) {
-    const plain = argsFor(asNumber(await $.store.get(VEIL_KEY)) ?? VEIL_ON)
+    const plain = argsFor(asNumber(await get(VEIL_KEY)) ?? VEIL_ON)
     const result = await $.theme.set(plain)
 
     if (stands(result)) {
@@ -798,12 +868,68 @@ async function drawTrial($: EngineInterface, look: Look, onlyIfChanged = false) 
   return setTheme($, veil => lookArgs(look, veil, lang), look, onlyIfChanged)
 }
 
+// The first-run note. A new install follows the clock, and a mod is not told the person's time zone: it has the clock of
+// wherever the session runs, which for a session in the cloud is not theirs. So it says once which time it goes by, and
+// how to set that right; in Chinese, with the way to English on a line of its own. It waits until the desktop app has
+// drawn the backdrop (lastDrawn), so there is someone to read it, and what it is about is on the screen: a `claude -p`
+// run draws none, and leaves the note to the first session that does. A look pinned by then follows no clock, and
+// another session may have said it meanwhile: then nothing is said.
+async function greet($: EngineInterface) {
+  if (!isNew || !lastDrawn.has('desktop')) {
+    return
+  }
+  isNew = false
+  try {
+    const get = reader($)
+
+    if ((await get(MET_KEY)) === true) {
+      return
+    }
+    // kept before it is said, so no other session says it too; one that cannot be kept is said all the same
+    await put($, MET_KEY, true).catch(error => $.ui.log(`CCTheme: ${String(error)}`, { to: 'debug' }))
+    if (!followsClock(await get(LOOK_KEY))) {
+      return
+    }
+    const clock = await clockOf(get, await $.clock.now())
+
+    $.ui.toast(
+      say(
+        lang,
+        `CCTheme 跟着时间换主题，现在按 ${clock.time.zh}算，${clock.period.zh}。时间不对就设时区：/cctheme 时区 +8\nEnglish: /cctheme lang en`,
+        `CCTheme follows the time of day: it is ${clock.time.en}, ${clock.period.en}. If that is wrong, set your time zone: /cctheme tz +8`,
+      ),
+      { timeoutMs: NOTE_MS },
+    )
+  } catch (error) {
+    $.ui.log(`CCTheme: ${String(error)}`, { to: 'debug' })
+  }
+}
+
+// The store did not answer a read of its mark (session.start, followStore): from here on the settings are those this
+// session knows (reader), and whatever failed to draw without them is asked for again. Once is let pass, since a file
+// can be busy for a moment; the second time running, SYNC_MS on, the person is told: a line in the transcript, where
+// the file's path can be copied, and a toast. Told once, until the store has been read again.
+function cannotRead($: EngineInterface, error: unknown) {
+  const isAgain = unreadable !== undefined
+
+  unreadable = String(error)
+  if (!isAgain) {
+    $.ui.log(`CCTheme: ${unreadable}`, { to: 'debug' })
+    $.ui.invalidate('ui.render')
+  } else if (!isToldUnreadable) {
+    isToldUnreadable = true
+    $.ui.log(unreadableSays(unreadable))
+    $.ui.toast(unreadableSays(unreadable), { timeoutMs: NOTE_MS })
+  }
+}
+
 // Another session moved the store's mark (REV_KEY): this one shows the look and the settings as they are now. A trial
 // here stays, drawn again with them; the demo keeps the screen until it ends, and shows what is chosen then. Every
 // drawing is asked again (the row, the panes, the backdrop: her height, her place), and the theme set only if it changed.
 // The mark and the store are taken in only once all that is done. A follow that fails part way (a read, the set) leaves
 // them as they were and is tried again whole: at once for a newer mark, else at waits that double from FULL_MS up to
-// CHECK_MS while it keeps failing (the first failure said, the rest in the debug log alone).
+// CHECK_MS while it keeps failing (the first failure said, the rest in the debug log alone). A mark that cannot be read
+// is no follow that failed: it is asked for again at the next look, and the first to answer is followed whole.
 async function followStore($: EngineInterface) {
   if (isFollowing) {
     return
@@ -812,7 +938,19 @@ async function followStore($: EngineInterface) {
   let rev: unknown
 
   try {
-    rev = await $.store.get(REV_KEY)
+    try {
+      rev = await $.store.get(REV_KEY)
+    } catch (error) {
+      cannotRead($, error)
+
+      return
+    }
+    if (unreadable !== undefined) {
+      unreadable = undefined
+      isToldUnreadable = false
+      missedRev = true
+      failed = undefined
+    }
     if (rev === seenRev && !missedRev) {
       return
     }
@@ -861,19 +999,21 @@ async function followStore($: EngineInterface) {
 // Every FULL_MS: the whole store against what this session took in (held), else what it owes the screen (retry). A
 // change the mark missed is followed as a moved mark is (followStore), and only then: a session whose store is as it
 // took it in, and that owes nothing, asks the app for nothing. One that has not taken the store in (it could not be
-// read) follows it whole.
+// read) follows it whole; while it cannot be read, there is nothing to look at (followStore asks for it).
 async function lookAgain($: EngineInterface) {
   if (isFollowing) {
     return
   }
   try {
-    const now = await storeNow($)
+    if (unreadable === undefined) {
+      const now = await storeNow($)
 
-    if (held === undefined || [...now].some(([key, text]) => held?.get(key) !== text)) {
-      missedRev = true
-      await followStore($)
+      if (held === undefined || [...now].some(([key, text]) => held?.get(key) !== text)) {
+        missedRev = true
+        await followStore($)
 
-      return
+        return
+      }
     }
     await retry($)
   } catch (error) {
@@ -1016,7 +1156,7 @@ async function redraw($: EngineInterface, look?: Look) {
 // part of the day's group (in the range, when the group has looks in it),
 // never the look already on screen when it has company.
 async function rollAuto($: EngineInterface) {
-  const get: Get = key => $.store.get(key)
+  const get = reader($)
   const { moment, pool } = await autoIds(get, await $.clock.now())
   const look = pool.length > 0 ? LOOKS[pickOther(pool, shown, Math.random())]! : fallback()
 
@@ -1030,7 +1170,7 @@ async function rollAuto($: EngineInterface) {
 // 随机 (the button, or /cctheme 随机): any look in the range but the one on
 // screen, pinned, so auto is off until 自动 or /cctheme auto.
 async function pinRandom($: EngineInterface) {
-  const ids = (await inRange(key => $.store.get(key))).map(each => each.id)
+  const ids = (await inRange(reader($))).map(each => each.id)
   const look = LOOKS[pickOther(ids, shown, Math.random())]!
 
   endDemo()
@@ -1044,8 +1184,8 @@ async function pinRandom($: EngineInterface) {
 // the looks in the range; pinned like 随机, so every look in the range can be
 // gone over one press at a time. `place` says where in the range it is.
 async function pinInOrder($: EngineInterface, step: number) {
-  const s = await settings(key => $.store.get(key))
-  const kept = (await inRange(key => $.store.get(key))).map(each => each.id)
+  const s = await settings(reader($))
+  const kept = (await inRange(reader($))).map(each => each.id)
   const id = stepWithin(Object.keys(LOOKS), kept, shown, step)
   const look = LOOKS[id]!
   const isEvery = s.tone === 'all' || kept.length === Object.keys(LOOKS).length
@@ -1064,14 +1204,16 @@ async function pinInOrder($: EngineInterface, step: number) {
 // The range (the 设置 panel's 全部 / 仅浅色 / 仅深色, or /cctheme 范围 …): kept,
 // and when the look on screen is outside it, the screen follows at once: auto
 // rolls again within its group, a pinned look gives way to a random one in range.
+// While the demo runs the range is only kept: the look on screen is the demo's, no
+// choice of the person's, and it ends on the look chosen, as with 角色's looks.
 async function setTone($: EngineInterface, tone: Tone): Promise<string> {
-  const get: Get = key => $.store.get(key)
+  const get = reader($)
   await put($, TONE_KEY, tone === 'all' ? null : tone)
   $.ui.invalidate('ui.render')
   const on = await onScreen($)
   const name: Both = { zh: TONE_NAMES[tone].zh, en: TONE_NAMES[tone].en.toLowerCase() }
 
-  if (tone === 'all' || on.mode === tone) {
+  if (tone === 'all' || on.mode === tone || demo !== undefined) {
     return say(lang, `范围：${name.zh}。`, `Range: ${name.en}.`)
   }
   // what the range brought on screen, or kept where nothing is drawn
@@ -1144,7 +1286,7 @@ let panel = false
 // Q 版's − and +: her height a step smaller or bigger, and she is shown again if she was put away. At either end,
 // with her shown, a press changes nothing and sends nothing (see stepVeil).
 async function stepTall($: EngineInterface, by: number) {
-  const s = await settings(key => $.store.get(key))
+  const s = await settings(reader($))
   const tall = Math.min(TALL_MAX, Math.max(TALL_MIN, s.tall + by))
 
   if (tall === s.tall && s.chibi) {
@@ -1161,7 +1303,7 @@ async function stepTall($: EngineInterface, by: number) {
 // network, and after a quick run of presses that each set the same theme again it was seen to draw the settings row
 // with parts missing until it reloaded.
 async function stepVeil($: EngineInterface, by: number, isPhone: boolean) {
-  const s = await settings(key => $.store.get(key))
+  const s = await settings(reader($))
   const from = isPhone ? s.phoneVeil : s.veil
   const veil = Math.min(1, Math.max(0, Math.round((from + by) * 100) / 100))
 
@@ -1197,7 +1339,7 @@ async function placeNudge($: EngineInterface, what: keyof Nudge, px: number): Pr
 }
 
 async function stepNudge($: EngineInterface, what: keyof Nudge, toRight: boolean): Promise<number> {
-  const s = await settings(key => $.store.get(key))
+  const s = await settings(reader($))
   const now = s.nudge[what] * screenward(await facingLook($), what)
   const step = toRight ? NUDGE_STEP[what] : -NUDGE_STEP[what]
   const to = Math.min(NUDGE_MAX[what], Math.max(-NUDGE_MAX[what], now + step))
@@ -1226,7 +1368,7 @@ function hiddenSays(menu: boolean): string {
 const shownSays = () => say(lang, '按钮栏回来了。', 'The button row is back.')
 
 async function pressHide($: EngineInterface): Promise<string> {
-  const s = await settings(key => $.store.get(key))
+  const s = await settings(reader($))
   await put($, BUTTON_KEY, false)
   panel = false
   $.ui.invalidate('ui.render')
@@ -1355,46 +1497,40 @@ function turnTo($: EngineInterface, next: Activity) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const get: Get = key => $.store.get(key)
+    const get = reader($)
 
     // From here on, what another session changes is followed here (followStore). The mark is read before anything
     // else: a change made elsewhere while this session starts is then followed at the first look, not taken as seen.
-    seenRev = await get(REV_KEY)
-    missedRev = false
+    // Where the store cannot be read, nothing below is given up for it: the look, the row and /cctheme are there on the
+    // defaults (reader), and the clocks go on asking for it.
+    try {
+      seenRev = await $.store.get(REV_KEY)
+      missedRev = false
+      unreadable = undefined
+    } catch (error) {
+      cannotRead($, error)
+    }
     // So is the whole store (held), before the first look is chosen or anything written: this session's own writes are
     // put in as it makes them, so whatever else the store holds at the next look at it (lookAgain) is another
     // session's, even one whose mark this session's own then took the place of.
+    if (unreadable === undefined) {
+      try {
+        held = await storeNow($)
+      } catch (error) {
+        $.ui.log(`CCTheme: ${String(error)}`)
+      }
+    }
+    // Then the language: the command's description is in it, and so is everything said from here.
+    lang = langOf(known(LANG_KEY))
+    heard = lang
     try {
-      held = await storeNow($)
+      await $.command.register({ name: 'cctheme', description: DESCRIPTION[lang] })
     } catch (error) {
       $.ui.log(`CCTheme: ${String(error)}`)
     }
-    // Then the language: the command's description is in it, and so is everything said from here.
-    lang = langOf(await get(LANG_KEY))
-    heard = lang
-    await $.command.register({ name: 'cctheme', description: DESCRIPTION[lang] })
     try {
-      const startedAt = await $.clock.now()
-      const { look, isAuto } = await chosen($, startedAt)
+      const { look } = await chosen($, await $.clock.now())
 
-      // A new install follows the clock, and a mod is not told the person's time zone: it has the clock of wherever
-      // the session runs, which for a session in the cloud is not theirs. So it says once which time it goes by,
-      // and how to set that right.
-      if ((await get(MET_KEY)) !== true) {
-        await put($, MET_KEY, true)
-        if (isAuto) {
-          const clock = await clockOf(get, startedAt)
-
-          // in Chinese, with the way to English on a line of its own
-          $.ui.toast(
-            say(
-              lang,
-              `CCTheme 跟着时间换主题，现在按 ${clock.time.zh}算，${clock.period.zh}。时间不对就设时区：/cctheme 时区 +8\nEnglish: /cctheme lang en`,
-              `CCTheme follows the time of day: it is ${clock.time.en}, ${clock.period.en}. If that is wrong, set your time zone: /cctheme tz +8`,
-            ),
-          )
-        }
-      }
       if (look.unpainted !== undefined) {
         $.ui.toast(look.unpainted)
       }
@@ -1410,7 +1546,13 @@ export const register: Register = on => {
       // FULL_MS, and the session still follows the others and her poses.
       $.ui.log(`CCTheme: ${String(error)}`)
     }
-    $.clock.every(SYNC_MS, () => void followStore($))
+    // the first-run note, for greet to say once the desktop app has drawn
+    try {
+      isNew = unreadable === undefined && (await get(MET_KEY)) !== true
+    } catch (error) {
+      $.ui.log(`CCTheme: ${String(error)}`, { to: 'debug' })
+    }
+    $.clock.every(SYNC_MS, () => void greet($).then(() => followStore($)))
     $.clock.every(FULL_MS, () => void lookAgain($))
     $.clock.every(CHECK_MS, async () => {
       // the demo and a trial keep the screen until they end
@@ -1484,8 +1626,9 @@ export const register: Register = on => {
     return result
   })
 
+  // /cctheme. One that fails part way says why (catch), where Claude Code would say that the plugin gave no answer.
   on('command.run', { command: 'cctheme' }, async ($, e) => {
-    const get: Get = key => $.store.get(key)
+    const get = reader($)
     const now = await $.clock.now()
     const s = await settings(get)
     // Q 版 and Q版 are one word here, and so is Q版 Claude, except after 角色, where the name says which character
@@ -1508,8 +1651,9 @@ export const register: Register = on => {
     // A list or a typo must not roll and save the next slot before the timer draws it.
     const list = async () => {
       const current = { look: screen, isAuto: followsClock(await get(LOOK_KEY)) }
+      const listed = listText(current, s, await clockOf(get, now))
 
-      return listText(current, s, await clockOf(get, now))
+      return unreadable === undefined ? listed : `${unreadableSays(unreadable)}\n\n${listed}`
     }
     // Apply layout changes to the current slot, or keep the demo on its current frame.
     const facing = async () => (demo === undefined ? (await chosen($, now)).look : await onScreen($))
@@ -1879,7 +2023,7 @@ export const register: Register = on => {
     const set = await show($, look)
 
     return { text: set.isDrawn ? pinnedSays(look) : keptOnly(look, set.reason) }
-  })
+  }).catch(($, e, next) => ({ text: failedSays(next.error.message ?? next.error.kind) }))
 
   // The row above the prompt, read like the label beside a painting: the
   // look's name, then the few controls, out of the way of a survey. Under it,
@@ -1891,19 +2035,19 @@ export const register: Register = on => {
   // The app gives a mod no choice of typeface: the row keeps the app's own,
   // ordered by size and weight.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const s = await settings(key => $.store.get(key))
+    const s = await settings(reader($))
 
     if (e.props.hasSurvey || !s.button) {
       return next(e)
     }
     const { Box, Button, Text } = $.ui.resolve(e)
-    const toast = (press: () => Promise<string>) => async () => $.ui.toast(await press())
+    const toast = (press: () => Promise<unknown>) => pressed($, press)
     const look = shown === undefined ? undefined : LOOKS[shown]
     const onTrial = trial
     // the veil as this screen shows it: a phone's may be VEIL_ON where the desktop's is clear
     const isPhone = e.surface === 'mobile'
     const veilHere = isPhone ? s.phoneVeil : s.veil
-    const isAuto = followsClock(await $.store.get(LOOK_KEY))
+    const isAuto = followsClock(await reader($)(LOOK_KEY))
     // what is on or chosen, in the accent; the rest drawn dim by its Button
     const chip = (word: string, isOn: boolean) => (isOn ? <Text color="claude" weight="semibold">{word}</Text> : word)
     // The quick settings read as a small form: a label column, then the row's
@@ -1921,13 +2065,13 @@ export const register: Register = on => {
         <Text tabular>{word}</Text>
       </Box>
     )
-    type Step = { key: string; label: string; press: () => unknown }
+    type Step = { key: string; label: string; press: () => Promise<unknown> }
     // − and + as each language writes them: full-width beside Chinese
     const stepper = (less: Step, shown: string, more: Step, marks: [string, string] = lang === 'en' ? ['−', '+'] : ['－', '＋'], wide = 6) => (
       <Box alignItems="center" columnGap="sm">
-        <Button key={less.key} label={less.label} dimColor onPress={less.press}>{marks[0]}</Button>
+        <Button key={less.key} label={less.label} dimColor onPress={toast(less.press)}>{marks[0]}</Button>
         {value(shown, wide)}
-        <Button key={more.key} label={more.label} dimColor onPress={more.press}>{marks[1]}</Button>
+        <Button key={more.key} label={more.label} dimColor onPress={toast(more.press)}>{marks[1]}</Button>
       </Box>
     )
     const word = (text: string) => <Text size="footnote" dimColor>{text}</Text>
@@ -2026,7 +2170,7 @@ export const register: Register = on => {
                 {mover('painting', say(lang, '人物', 'Painting'))}
                 {/* in English the word alone, Chibi, so the row is no wider than in Chinese */}
                 {mover('chibi', say(lang, chibi, 'Chibi'))}
-                {isNudged && <Button key="nudge-home" label={say(lang, '归位', 'Home')} dimColor onPress={() => homeNudge($)} />}
+                {isNudged && <Button key="nudge-home" label={say(lang, '归位', 'Home')} dimColor onPress={toast(() => homeNudge($))} />}
               </Box>,
             )}
             {row(
@@ -2037,7 +2181,7 @@ export const register: Register = on => {
                   s.chibi ? say(lang, `${s.tall}px`, `${s.tall} px`) : say(lang, '收起', 'hidden'),
                   { key: 'bigger', label: say(lang, `${chibi} 大一点`, `${capital(chibi)} bigger`), press: () => stepTall($, TALL_STEP) },
                 )}
-                <Button key="chibi" label={s.chibi ? say(lang, '收起', 'Hide') : say(lang, '显示', 'Show')} dimColor onPress={() => flip($, CHIBI_KEY, s.chibi)} />
+                <Button key="chibi" label={s.chibi ? say(lang, '收起', 'Hide') : say(lang, '显示', 'Show')} dimColor onPress={toast(() => flip($, CHIBI_KEY, s.chibi))} />
               </Box>,
             )}
             {row(
@@ -2066,11 +2210,11 @@ export const register: Register = on => {
               <Box alignItems="center" columnGap="lg">
                 <Box alignItems="center" columnGap="sm">
                   {word(say(lang, '静态', 'Still'))}
-                  <Button key="still" label={onOff(s.still)} dimColor={!s.still} onPress={() => flip($, STILL_KEY, s.still)}>{chip(onOff(s.still), s.still)}</Button>
+                  <Button key="still" label={onOff(s.still)} dimColor={!s.still} onPress={toast(() => flip($, STILL_KEY, s.still))}>{chip(onOff(s.still), s.still)}</Button>
                 </Box>
                 <Box alignItems="center" columnGap="sm">
                   {word(say(lang, '动作', 'Motion'))}
-                  <Button key="motion" label={onOff(s.motion)} dimColor={!s.motion} onPress={() => flip($, MOTION_KEY, s.motion)}>{chip(onOff(s.motion), s.motion)}</Button>
+                  <Button key="motion" label={onOff(s.motion)} dimColor={!s.motion} onPress={toast(() => flip($, MOTION_KEY, s.motion))}>{chip(onOff(s.motion), s.motion)}</Button>
                 </Box>
               </Box>,
             )}
@@ -2095,13 +2239,13 @@ export const register: Register = on => {
   // And the theme buttons as rows in the desktop app's right-click menu. Hidden, the row takes them along: the menu
   // keeps one row alone, the way back to both.
   on('ui.render', { component: 'ContextMenu' }, async ($, e, next) => {
-    const s = await settings(key => $.store.get(key))
+    const s = await settings(reader($))
 
     if (!s.menu) {
       return next(e)
     }
     const { Box, Button, Text } = $.ui.resolve(e)
-    const toast = (press: () => Promise<string>) => async () => $.ui.toast(await press())
+    const toast = (press: () => Promise<unknown>) => pressed($, press)
 
     if (!s.button) {
       return (
@@ -2175,11 +2319,11 @@ export const register: Register = on => {
     const table = $.ui.resolve(e)
     const { Box, Button, Text } = table
     const Svg = 'Svg' in table ? table.Svg : undefined
-    const s = await settings(key => $.store.get(key))
+    const s = await settings(reader($))
     const here = lookOnScreen()
     const pick = LOOKS[galleryPick ?? here?.id ?? ''] ?? (await onScreen($))
     const ids = Object.keys(LOOKS)
-    const toast = (press: () => Promise<string>) => async () => $.ui.toast(await press())
+    const toast = (press: () => Promise<unknown>) => pressed($, press)
     const choose = (id: string) => () => {
       galleryPick = id
       $.ui.invalidate('ui.render')
@@ -2197,7 +2341,7 @@ export const register: Register = on => {
         </Box>
       )
     }
-    const isPinned = !followsClock(await $.store.get(LOOK_KEY))
+    const isPinned = !followsClock(await reader($)(LOOK_KEY))
     const state =
       trial?.look.id === pick.id
         ? say(lang, '正在试看', 'Trying now')
@@ -2258,7 +2402,8 @@ export const register: Register = on => {
 
   // Under the cards, the rows the style does not reach are laid on the same paper: a command's output (/cctheme's
   // own and every other's), and a summary of the model's words between two tool calls. The desktop app alone draws
-  // the cards. Off, each row is passed on untouched, with no store read.
+  // the cards. Off, each row is passed on untouched, with no store read. Of the model's words the summaries alone are
+  // asked for, so no reply waits for this plugin to be drawn.
   on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
     const look = card === undefined || withoutCards() || e.surface !== 'desktop' ? undefined : lookOnScreen()
 
@@ -2274,8 +2419,8 @@ export const register: Register = on => {
     )
   })
 
-  on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
-    const look = card === undefined || withoutCards() || e.surface !== 'desktop' || e.props.isSummary !== true ? undefined : lookOnScreen()
+  on('ui.render', { component: 'AssistantMessage', props: { isSummary: true } }, async ($, e, next) => {
+    const look = card === undefined || withoutCards() || e.surface !== 'desktop' ? undefined : lookOnScreen()
 
     if (look === undefined || card === undefined) {
       return next(e)
@@ -2302,7 +2447,7 @@ export const register: Register = on => {
     if (look === undefined) {
       return next(e)
     }
-    const get: Get = key => $.store.get(key)
+    const get = reader($)
     const s = await settings(get)
     const now = await $.clock.now()
     const pose = s.chibi && e.surface === 'desktop' ? await poseNow(get, s.motion, now) : undefined

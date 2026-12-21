@@ -27,6 +27,8 @@ import type { Spec, When } from './spec'
 // Every look is painted on one master, 1536x1024: its face is measured there,
 // and the picture is the whole master, so the scenery past her reaches the
 // window edge whatever the panels do.
+//
+// `scene`, `args` and `unpainted` are worked out when first read (build).
 export type Look = {
   id: string
   title: string
@@ -48,7 +50,8 @@ export type Look = {
   aspect: number
   when: When
   args: ThemeSetArgs
-  unpainted?: string
+  // why the app would not paint the palette, where it would not
+  unpainted: string | undefined
   // who stands in the other gap: Claude-chan when absent
   cast?: Cast
 }
@@ -273,7 +276,8 @@ const ORDER = [
 // no pair newly short.
 const DARK_WARNING_SHADE = 300
 
-function build(spec: Spec): Look {
+// A look's palette from its few colours, and why the app would not paint it, where it would not.
+function paletteOf(spec: Spec) {
   const half = { gray: { anchors: { 'surface-0': spec.scene.PAPER as `#${string}`, ...spec.anchors } } }
   const { theme, problems } = makeColors({
     label: `CCTheme · ${spec.title}`,
@@ -281,7 +285,25 @@ function build(spec: Spec): Look {
     roles: spec.mode === 'dark' ? { ...spec.roles, warning: { seed: spec.roles.warning, fillShade: DARK_WARNING_SHADE } } : spec.roles,
     ...(spec.mode === 'light' ? { light: half } : { dark: half }),
   })
-  const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
+
+  return { theme, unpainted: problems.find(line => line.startsWith("Desktop won't paint")) }
+}
+
+// What `make` answers, worked out the first time it is asked for and kept.
+function once<T>(make: () => T): () => T {
+  let made: { it: T } | undefined
+
+  return () => (made ??= { it: make() }).it
+}
+
+// The palette and the scene on the beat wait until they are read: a session shows one look at a time, and working out
+// all 25 as the module loaded kept every session, a `claude -p` run too, waiting up to a second more to start (a mod's
+// code runs without a JIT from Claude Code 2.1.339 on).
+function build(spec: Spec): Look {
+  const palette = once(() => paletteOf(spec))
+  // the tracer's scene, its particles put on the beat (pace.ts)
+  const scene = once(() => paced(spec.scene.SCENE))
+  const args = once((): ThemeSetArgs => ({ colors: palette().theme, backdrop: { scene: spec.id, glass: spec.glass } }))
 
   return {
     id: spec.id,
@@ -290,8 +312,9 @@ function build(spec: Spec): Look {
     name: spec.name,
     mode: spec.mode,
     alt: spec.alt,
-    // the tracer's scene, its particles put on the beat (pace.ts)
-    scene: paced(spec.scene.SCENE),
+    get scene() {
+      return scene()
+    },
     paper: spec.scene.PAPER,
     ink: spec.anchors['text-primary'],
     accent: spec.roles.accent,
@@ -299,8 +322,12 @@ function build(spec: Spec): Look {
     face: spec.scene.FACE,
     aspect: spec.scene.ASPECT,
     when: spec.when,
-    args: { colors: theme, backdrop: { scene: spec.id, glass: spec.glass } },
-    ...(unpainted === undefined ? {} : { unpainted }),
+    get args() {
+      return args()
+    },
+    get unpainted() {
+      return palette().unpainted
+    },
     ...(spec.cast === undefined ? {} : { cast: spec.cast }),
   }
 }

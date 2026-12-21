@@ -85,7 +85,8 @@ const ALL_POSES = Object.keys(POSES) as Pose[]
 const layout = { left: 215, right: 264 }
 const closed = { left: 0, right: 0 }
 
-test('every look paints, and every look holds every pose under the limit', () => {
+// All 25 palettes and scenes are worked out here, where they are first read: about a second, more on a slower runner.
+test('every look paints, and every look holds every pose under the limit', { timeoutMs: 30_000 }, () => {
   for (const look of Object.values(LOOKS)) {
     expect(look.unpainted).toBeUndefined()
     for (const pose of ALL_POSES) {
@@ -99,6 +100,17 @@ test('every look paints, and every look holds every pose under the limit', () =>
       }
     }
   }
+})
+
+test('no look\'s palette or scene is worked out as the module loads, which every session waits for: each waits until it is read, and is the same from then on', () => {
+  for (const look of Object.values(LOOKS)) {
+    for (const key of ['scene', 'args', 'unpainted']) {
+      expect([look.id, key, typeof Object.getOwnPropertyDescriptor(look, key)?.get]).toEqual([look.id, key, 'function'])
+    }
+  }
+  const { night } = LOOKS
+  expect(night!.args).toBe(night!.args)
+  expect(night!.scene).toBe(night!.scene)
 })
 
 // The sweep at its end draws festival about 7,300 times: some 3 s on a desktop, more on a slower runner. So this test
@@ -735,12 +747,12 @@ test('with 动作 off she just reads, as the setting says: no tea, no nodding of
   }
 })
 
-test('a new install follows the clock and says once which clock that is; a look kept is shown again', async ($, on) => {
+test('a new install follows the clock, and says once which clock that is, when the desktop app has drawn it; a look kept is shown again', async ($, on) => {
   const sets: SetCall[] = []
-  const toasts: string[] = []
-  const kept = engine(on, sets) // noon, 1 December
+  const toasts: { text?: string | undefined; timeoutMs?: number }[] = []
+  const { clock, kept } = onClock(on, sets) // noon, 1 December
   on('ui.toast', (_, e) => {
-    toasts.push(e.text)
+    toasts.push(e)
 
     return { value: undefined }
   })
@@ -754,16 +766,30 @@ test('a new install follows the clock and says once which clock that is; a look 
   // style has VEIL_ON in the cards' place
   const drawn = sets.at(-1)
   expect([drawn?.backdrop?.glass?.opacity, drawn?.backdrop?.glass?.blur]).toEqual(drawn?.style === undefined ? [VEIL_ON, 14] : [0, 0])
-  // a mod is not told the person's time zone, so the first session says which time it goes by and how to set it
-  expect(toasts.length).toBe(1)
-  expect(toasts[0]).toContain('CCTheme 跟着时间换主题')
-  expect(toasts[0]).toContain('现在按 12 月 1 日 12:00（UTC')
-  expect(toasts[0]).toContain('/cctheme 时区 +8')
+  // a mod is not told the person's time zone, so the first session says which time it goes by and how to set it; not
+  // before the desktop app draws, when no one is there to read it: a `claude -p` run draws nothing, and a phone shows
+  // no backdrop. The note is then left unsaid, for a session that does
+  await clock.advance(10_000)
+  const phone = await $.ui.mount(backdrop('mobile'))
+  await clock.advance(10_000)
+  expect([toasts.length, kept.get('met')]).toEqual([0, undefined])
+  await phone.unmount()
+  const desktop = await $.ui.mount(backdrop('desktop'))
+  await clock.advance(2000)
+  expect([toasts.length, kept.get('met')]).toEqual([1, true])
+  expect(toasts[0]!.text).toContain('CCTheme 跟着时间换主题')
+  expect(toasts[0]!.text).toContain('现在按 12 月 1 日 12:00（UTC')
+  expect(toasts[0]!.text).toContain('/cctheme 时区 +8')
+  // two full lines to read: it stays longer than the app's own four seconds
+  expect(toasts[0]!.timeoutMs).toBe(20_000)
   expect((await $.command.run(typed(''))).text).toContain('● auto')
-  // once: the next session shows the same pick and says nothing
+  // once: neither this session nor the next, which shows the same pick, says it again
   const first = sets.at(-1)?.backdrop?.scene
+  await clock.advance(10_000)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.advance(10_000)
   expect([toasts.length, sets.at(-1)?.backdrop?.scene]).toEqual([1, first])
+  await desktop.unmount()
 
   kept.set('look', 'night')
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
@@ -1791,6 +1817,39 @@ test('the demo gives way to a look asked for by name and to a reset; the veil an
   await $.command.run(typed('demo 2'))
   expect((await $.command.run(typed('demo'))).text).toContain('轮播停了')
   expect(scene()).toBe('spring')
+})
+
+test('范围 changed while the demo runs is only kept: the demo goes on, and what was chosen before it, a look pinned or auto\'s pick, comes back at its end', async ($, on) => {
+  const sets: SetCall[] = []
+  const { clock, kept } = onClock(on, sets)
+  const scene = () => sets.at(-1)?.backdrop?.scene ?? ''
+  const ids = Object.keys(LOOKS)
+  // the demo starts on a light look, so a dark range finds the look on screen outside it
+  expect(LOOKS[ids[0]!]!.mode).toBe('light')
+  kept.set('look', 'code')
+  kept.set('met', true)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  await $.command.run(typed('轮播 2'))
+  expect((await $.command.run(typed('范围 深色'))).text).toBe('范围：仅深色。')
+  expect([scene(), kept.get('tone'), kept.get('look')]).toEqual([ids[0], 'dark', 'code'])
+  await clock.advance(2000)
+  expect(scene()).toBe(ids[1])
+  await clock.advance(2000 * (ids.length - 1))
+  expect([scene(), kept.get('look')]).toEqual(['code', 'code'])
+
+  // auto the same: its pick is not rolled again over the demo
+  await $.command.run(typed('范围 全部'))
+  await $.command.run(typed('自动'))
+  const pick = JSON.stringify(kept.get('pick'))
+  const before = scene()
+  await $.command.run(typed('轮播 2'))
+  await clock.advance(2000 * ids.indexOf('night'))
+  expect(scene()).toBe('night')
+  expect((await $.command.run(typed('范围 浅色'))).text).toBe('范围：仅浅色。')
+  expect([scene(), kept.get('look'), JSON.stringify(kept.get('pick'))]).toEqual(['night', 'auto', pick])
+  await $.command.run(typed('轮播'))
+  expect(scene()).toBe(before)
 })
 
 test('a theme the app refuses is not said to be on, and is asked for again thirty seconds on, then at waits twice as long up to ten minutes; one that stands is left to draw', async ($, on) => {

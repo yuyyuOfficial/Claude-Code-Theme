@@ -237,7 +237,7 @@ The right-click menu has the same items. The look and the settings are shared by
 | Late | 23–5 | code, detective, doze | summer: stargaze |
 
 - **A new install starts in auto mode.** Pick a look, Random or Next and it is pinned; Auto or `/cctheme auto` brings auto back.
-- **The time is the clock of the machine the session runs on.** On its first start the plugin shows the time it read; if that is wrong (a cloud session runs on UTC), set your offset once: `/cctheme tz -5`.
+- **The time is the clock of the machine the session runs on.** The first time the desktop app draws the backdrop, a note shows the time the plugin read; if that is wrong (a cloud session runs on UTC), set your offset once: `/cctheme tz -5`.
 - At the start of each part of the day it picks a look from that part's group and keeps it until the next; seasons are northern-hemisphere.
 - **Range does not reach auto mode**: the looks of morning, day and dusk are all light, those of evening and late night all dark, and auto goes by the part of the day alone. For dark looks all day, use Random or pin one.
 
