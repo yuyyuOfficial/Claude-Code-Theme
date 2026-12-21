@@ -129,10 +129,14 @@
 - 内置的 Claude Code **2.1.326 或更新**（在 Code 标签页输入 `/status` 查看）。本版本在 2.1.326、2.1.337、2.1.345 和 2.1.352 上测试过。
 - 同一时间只开一个主题 mod，后设的会盖掉先设的。
 
-**方法一：在 Code 标签页里一步装好**
+**方法一：让 Claude 替你装**
+
+在 Code 标签页把下面这段话发给 Claude，它会在终端里运行这两条命令，运行前通常会先请你批准：
 
 ```text
-/plugin install cctheme --marketplace yuyyuOfficial/Claude-Code-Theme
+请在终端里依次运行这两条命令，帮我安装 CCTheme 插件：
+claude plugin marketplace add yuyyuOfficial/Claude-Code-Theme
+claude plugin install cctheme@claude-code-theme
 ```
 
 **方法二：在终端里**
@@ -141,6 +145,10 @@
 claude plugin marketplace add yuyyuOfficial/Claude-Code-Theme
 claude plugin install cctheme@claude-code-theme
 ```
+
+**方法三：在桌面应用的设置里**
+
+打开**设置 → 插件**，用右上角的**添加**加入插件市场 `yuyyuOfficial/Claude-Code-Theme`，再搜索 `cctheme` 安装。在 Code 标签页输入 `/plugin` 也会打开这个页面，但它只搜已经加入的市场，不能一步装好。
 
 装好后**完全退出并重新打开**桌面应用，再开一个新的本地会话，背景就会出现。输入 `/cctheme` 看看全部主题和当前设置。
 

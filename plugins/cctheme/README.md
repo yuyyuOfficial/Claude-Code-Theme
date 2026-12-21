@@ -5,8 +5,9 @@ season, traced into one full-size vector backdrop, with a chibi Claude who follo
 
 给 Claude 桌面端 Code 标签页的动态背景主题：25 幅随时段与季节轮换的 Claude 娘插画，加上一个会跟着会话做事的 Q 版 Claude。
 
-- Install / 安装: `/plugin install cctheme --marketplace yuyyuOfficial/Claude-Code-Theme`, then quit and reopen the
-  desktop app. / 然后完全退出并重新打开桌面应用。
+- Install / 安装: `claude plugin marketplace add yuyyuOfficial/Claude-Code-Theme`, then
+  `claude plugin install cctheme@claude-code-theme`, then quit and reopen the desktop app. /
+  在终端运行这两条命令，然后完全退出并重新打开桌面应用。
 - Start / 开始: type `/cctheme` to list every look and your settings. The interface starts in Chinese:
   `/cctheme lang en` switches it to English. / 输入 `/cctheme` 查看全部主题和设置。
 - Also / 还有: the messages are printed on the painting's own paper (`/cctheme paper faint|medium|dense|off`),
