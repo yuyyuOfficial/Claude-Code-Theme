@@ -129,18 +129,16 @@ In the order auto mode walks through the day; a season in brackets means the loo
 - Its built-in Claude Code **2.1.326 or later** (type `/status` in the Code tab to see it). This release was tested on 2.1.326, 2.1.337, 2.1.345 and 2.1.352.
 - One theme mod at a time: the one set last wins.
 
-**Option 1: in the Code tab, in one step**
-
-```text
-/plugin install cctheme --marketplace yuyyuOfficial/Claude-Code-Theme
-```
-
-**Option 2: in a terminal**
+**Option 1: in a terminal**
 
 ```bash
 claude plugin marketplace add yuyyuOfficial/Claude-Code-Theme
 claude plugin install cctheme@claude-code-theme
 ```
+
+**Option 2: in the desktop app's settings**
+
+Open **Settings → Plugins**, use **Add** at the top right to add the marketplace `yuyyuOfficial/Claude-Code-Theme`, then search for `cctheme` and install it. Typing `/plugin` in the Code tab opens the same page, but it only searches marketplaces you have already added, so it cannot install in one step.
 
 Then **quit the desktop app completely and open it again**, and start a new local session: the backdrop appears. The interface starts in Chinese: type `/cctheme lang en` to switch it to English, and `/cctheme` to see every look and your settings.
 
