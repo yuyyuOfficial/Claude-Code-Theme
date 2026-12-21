@@ -131,15 +131,19 @@ In the order auto mode walks through the day; a season in brackets means the loo
 
 **Option 1: let Claude install it**
 
-In the Code tab, send Claude this message. It runs the two commands in a terminal, and usually asks you to approve them first:
+In the Code tab, send Claude this message. It runs the install command in a terminal for you, and usually asks you to approve it first:
 
 ```text
-Please run these two commands in a terminal, one after the other, to install the CCTheme plugin:
-claude plugin marketplace add yuyyuOfficial/Claude-Code-Theme
-claude plugin install cctheme@claude-code-theme
+Please run claude plugin install cctheme --marketplace yuyyuOfficial/Claude-Code-Theme in a terminal to install the CCTheme plugin
 ```
 
 **Option 2: in a terminal**
+
+```bash
+claude plugin install cctheme --marketplace yuyyuOfficial/Claude-Code-Theme
+```
+
+It adds the marketplace first, then installs. If your `claude` is older and does not know `--marketplace`, use two steps:
 
 ```bash
 claude plugin marketplace add yuyyuOfficial/Claude-Code-Theme
@@ -164,7 +168,7 @@ claude plugin uninstall cctheme@claude-code-theme
 claude plugin marketplace remove claude-code-theme
 ```
 
-- To pause it, disable cctheme in `/plugin`, or in the desktop app's **Manage plugins**.
+- To pause it, disable cctheme in the desktop app's **Settings → Plugins**, or run `claude plugin disable cctheme@claude-code-theme` in a terminal.
 - If the colours stay after uninstalling: open **Settings** in the Code tab, search for `code appearance`, click **Remove colors**, and start a new session.
 - Settings live in Claude Code's mod store (`~/.claude/plugins/store/`); `/cctheme reset` puts them all back to the defaults (the interface language stays).
 

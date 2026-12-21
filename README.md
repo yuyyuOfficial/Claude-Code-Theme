@@ -131,15 +131,19 @@
 
 **方法一：让 Claude 替你装**
 
-在 Code 标签页把下面这段话发给 Claude，它会在终端里运行这两条命令，运行前通常会先请你批准：
+在 Code 标签页把下面这句话发给 Claude，它会在终端里替你运行安装命令，运行前通常会先请你批准：
 
 ```text
-请在终端里依次运行这两条命令，帮我安装 CCTheme 插件：
-claude plugin marketplace add yuyyuOfficial/Claude-Code-Theme
-claude plugin install cctheme@claude-code-theme
+请在终端里运行 claude plugin install cctheme --marketplace yuyyuOfficial/Claude-Code-Theme 帮我安装 CCTheme 插件
 ```
 
 **方法二：在终端里**
+
+```bash
+claude plugin install cctheme --marketplace yuyyuOfficial/Claude-Code-Theme
+```
+
+这一句会先加入插件市场再安装。如果你的 `claude` 较旧、不认识 `--marketplace`，就分两步：
 
 ```bash
 claude plugin marketplace add yuyyuOfficial/Claude-Code-Theme
@@ -164,7 +168,7 @@ claude plugin uninstall cctheme@claude-code-theme
 claude plugin marketplace remove claude-code-theme
 ```
 
-- 只想暂时停用：在 `/plugin` 里停用 cctheme，或者在桌面应用的 **Manage plugins** 里操作。
+- 只想暂时停用：在桌面应用的**设置 → 插件**里停用 cctheme，或者在终端运行 `claude plugin disable cctheme@claude-code-theme`。
 - 卸载后界面配色还留着：在 Code 标签页打开 **Settings**，搜索 `code appearance`，点 **Remove colors**，再开一个新会话。
 - 设置存在 Claude Code 的 mod 存档里（`~/.claude/plugins/store/`），`/cctheme 重置` 把设置全部恢复默认（界面语言不变）。
 
