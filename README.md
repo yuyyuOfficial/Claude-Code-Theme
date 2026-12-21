@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yuyyuOfficial/Claude-Code-Theme/releases"><img src="https://img.shields.io/badge/version-1.0.0-c2561f?style=flat" alt="版本 1.0.0"></a>
+  <a href="https://github.com/yuyyuOfficial/Claude-Code-Theme/releases"><img src="https://img.shields.io/badge/version-1.0.1-c2561f?style=flat" alt="版本 1.0.1"></a>
   <a href="#安装"><img src="https://img.shields.io/badge/Claude%20Code-%E2%89%A5%202.1.326-d97757?style=flat" alt="Claude Code 2.1.326 或更新"></a>
   <a href="https://github.com/yuyyuOfficial/Claude-Code-Theme/actions/workflows/ci.yml"><img src="https://github.com/yuyyuOfficial/Claude-Code-Theme/actions/workflows/ci.yml/badge.svg" alt="测试"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-2f6fb0?style=flat" alt="代码：MIT"></a>
@@ -126,7 +126,7 @@
 **需要**
 
 - Claude 桌面应用，在 **Code 标签页**的本地会话里使用（mods 不在 WSL 和 SSH 会话里运行）。
-- 内置的 Claude Code **2.1.326 或更新**（在 Code 标签页输入 `/status` 查看）。本版本在 2.1.326、2.1.337、2.1.345 和 2.1.352 上测试过。
+- 内置的 Claude Code **2.1.326 或更新**（在 Code 标签页输入 `/status` 查看）。本版本在 2.1.326、2.1.352 和 2.1.354 上测试过。
 - 同一时间只开一个主题 mod，后设的会盖掉先设的。
 
 **方法一：让 Claude 替你装**

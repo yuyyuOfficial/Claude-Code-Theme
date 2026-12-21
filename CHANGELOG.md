@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-22
 
 ### Changed / 变更
 
@@ -51,5 +51,5 @@ All notable changes to this project are documented here. The format follows
 - `tools/preview.ts` shows every look in a window offline, without the desktop app. / `tools/preview.ts`
   不开桌面应用，也能离线看每套主题在窗口里的样子。
 
-[Unreleased]: https://github.com/yuyyuOfficial/Claude-Code-Theme/compare/v1.0.0...HEAD
+[1.0.1]: https://github.com/yuyyuOfficial/Claude-Code-Theme/releases/tag/v1.0.1
 [1.0.0]: https://github.com/yuyyuOfficial/Claude-Code-Theme/releases/tag/v1.0.0
