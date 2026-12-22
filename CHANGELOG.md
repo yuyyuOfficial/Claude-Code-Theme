@@ -3,6 +3,17 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed / 修复
+
+- In very wide or flat windows (mostly on 2K, 4K and ultrawide screens) every painting reaches the window's edge. Most
+  looks could leave a strip of plain colour there, her hair or the window frame cut off in a straight line. In other
+  windows the paintings stay where they were. If you moved the painting out to hide the strip, press Home in the
+  settings' Position row. / 在很宽或很扁的窗口里（多见于 2K、4K、超宽屏），每套画都铺到窗口边。以前大多数主题在那里
+  可能露出一条底色，头发、窗框被一条竖线切断。别的窗口里，画的位置不变。如果你为了藏住那条底色把人物往外挪过，
+  按设置面板「位置」一行的「归位」。
+
 ## [1.0.1] - 2026-12-22
 
 ### Changed / 变更

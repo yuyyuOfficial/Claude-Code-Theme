@@ -262,7 +262,7 @@ Open it with the Gallery button, Theme: Gallery in the right-click menu, or `/cc
   <img src="docs/images/screens.webp" alt="One look on different screens: 16:9 with both panels open; a 1536 px wide laptop with both panels closed; 21:9 with the right panel closed, the painting reaching the window edge" width="100%">
 </p>
 
-- **Desktop**: the painting reaches the window's edge. In a window 1920 px wide or wider it looks right with the panels open or closed.
+- **Desktop**: the painting reaches the window's edge, on 2K, 4K and ultrawide screens too. In a window 1920 px wide or wider it looks right with the panels open or closed.
 - **A laptop with its panels open**: her face or the chibi may end up under a panel. Move them clear with the arrows in the settings' Position row, and the place is kept; or close the panels.
 - **Phones**: the Claude mobile app currently draws no plugin backdrop (in Claude Code's docs the backdrop is drawn on the desktop alone), so CCTheme doesn't show on a phone.
 
@@ -309,7 +309,7 @@ The app takes only a pure-vector `Svg` as a backdrop, **at most 131,072 characte
 <summary><b>From a painting to a vector backdrop</b></summary>
 
 1. **The master.** Each look starts as a finished 1536×1024 painting in a flat, screen-print style: few, large areas of colour, which trace well. She stands on one side; the scenery runs out on the other.
-2. **Trace only what shows.** The placement keeps what shows on screen inside the 1024×1024 square on her side (unless moved with Position). The rest only ever lies past the window's edge, so it is filled with the edge colour and costs no characters.
+2. **Trace only what shows.** Only the 1024×1024 square on her side is traced, and towards the window's edge only as far out as a 1920×1031 window shows; each scene file says how far that is (`PAINTED`). The rest is one plain fill and costs no characters. Where a wider window would show more than that, the whole painting moves out, so what shows is always traced (unless moved with Position).
 3. **Tracing.** The square is split into flat colour areas and vectorised into paths, spending the character budget by how visible each part is on screen. Her face lines are drawn as centre-line strokes so her features stay crisp.
 4. **Fade and particles.** The picture fades into paper towards the conversation; petals, rain, snow, leaves and fireworks are CSS `@keyframes` animations inside the SVG.
 5. **Palette.** `makeColors` builds the whole UI palette from the paper colour and a few accents, and the look declares itself light or dark.
@@ -377,10 +377,10 @@ A check before tracing: if her features and the outlines still read at a quarter
 
 The backdrop SVG knows the window size (`vw`, `vh`) and nothing of the app's layout: the app hands a backdrop only the scene's name, the veil and the colour scheme, not whether its panels are open. So CCTheme lays out for both panels closed with the 760 px conversation column centred (where an open panel covers her, Position moves her clear), and writes every position as a CSS `calc()` over the window size:
 
-- **The painting** is shifted so her face stands a set distance out from the column's edge (145.75 px for a look painted on the right, 194.75 px on the left: in a 1920 px window, the centre line of the gap with both panels open), within two bounds: where the painted square would not reach the window's edge it moves out until it does, so the plain edge colours never show; and her face keeps 100 px clear of the window's edge.
+- **The painting** is shifted so her face stands a set distance out from the column's edge (145.75 px for a look painted on the right, 194.75 px on the left: in a 1920 px window, the centre line of the gap with both panels open), within two bounds: where what is traced would not reach the window's edge (a window wider or flatter than 1920×1031) the painting moves out until it does, so the plain ground past it never shows; and her face keeps 100 px clear of the window's edge.
 - **The chibi** stands across the column the same set distance out from its edge (in the middle of her gap, in a window too narrow for that). She is always drawn at the height set, neither scaled nor hidden: where her gap is narrower than she is, or she is moved towards the column, the conversation is drawn over her, and the window cuts off what leaves it. Her place is one `translate(max(…), calc(100vh - …))`, her half width and her height folded into its two lengths, the fewest characters it can take.
-- **Nudges** (the settings' Position row): the painting's nudge is added to the shift worked out above, outside both its bounds; a nudged painting is drawn only up to its painted square, the edge colours past it masked into paper within 96 units (about 48 px). The chibi's nudge is added to her place just as freely, up to 5,000 px either way (enough to take her from her place out of a 7680 px window on either side; that far, the numbers written for her place stay four digits, so no backdrop is longer); 1,100 px in brings her to the like place across the column. Nudges are kept as out or in, so a look painted on the other side mirrors them.
-- The tests check these bounds on 18 desktop windows, and after nudges: the painting and the chibi each move by exactly the nudge, and the chibi keeps her size; where her gap is wider than she is, she stands wholly in it by default.
+- **Nudges** (the settings' Position row): the painting's nudge is added to the shift worked out above, outside both its bounds; a nudged painting is drawn only up to its square, the edge colours past it masked into paper within 96 units (about 48 px); moved in, it first shows the strip of that square that was never traced, as plain ground. The chibi's nudge is added to her place just as freely, up to 5,000 px either way (enough to take her from her place out of a 7680 px window on either side; that far, the numbers written for her place stay four digits, so no backdrop is longer); 1,100 px in brings her to the like place across the column. Nudges are kept as out or in, so a look painted on the other side mirrors them.
+- The tests check these bounds on 19 desktop windows (and each look's `PAINTED` against its shapes), and after nudges: the painting and the chibi each move by exactly the nudge, and the chibi keeps her size; where her gap is wider than she is, she stands wholly in it by default.
 
 </details>
 
@@ -436,7 +436,8 @@ Move the painting clear with the arrows in the settings' Position row, and the p
 <details>
 <summary><b>A strip of plain colour shows at the window's edge</b></summary>
 
-Most likely the painting was moved in with Position, and the paper shows where it moved away: press Home in the settings' Position row, or `/cctheme position painting home`.
+- The painting was moved in with Position: nothing is painted where it moved away, so plain ground or paper shows. Press Home in the settings' Position row, or `/cctheme position painting home`.
+- It was never moved: up to version 1.0.1 this could happen in very wide or flat windows (mostly on 2K, 4K and ultrawide screens). Update the plugin.
 
 </details>
 

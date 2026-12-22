@@ -218,14 +218,14 @@ export const LIMIT = 131072
 
 const n = (value: number) => Number(value.toFixed(3))
 
-// How far the painted square reaches past her face towards the window's edge on
-// the painting's side, in picture heights. A master is 1536 x 1024 and only the
-// 1024 square around her face is painted: its left one when the painting stands
-// on the window's right, its right one when it stands on the left. The other
-// 512 columns carry the square's edge colours on outwards, so the picture can
-// run on under a panel. Since the square is as wide as the picture is tall,
-// this is a plain fraction of `tall`.
-const reach = (look: Look) => (look.side === 'right' ? 1 - look.face.x / look.aspect : 1 - (1 - look.face.x) / look.aspect)
+// How far the painting goes on past her face towards the window's edge on its
+// side, in picture heights. A master is 1536 x 1024 and only the 1024 square
+// around her face is painted: its left one when the painting stands on the
+// window's right, its right one when it stands on the left. Nor is the whole
+// square drawn: most looks stop short of its outer edge, where the widest
+// window they were traced for ends (`painted`, spec.ts: PAINTED). From there on
+// out the picture is its ground, one plain fill.
+const reach = (look: Look) => Math.abs(look.painted - look.face.x) / look.aspect
 
 // Which way is out, away from the conversation's column, on the screen: 1 to
 // the right, -1 to the left. The painting stands on its look's side and the
@@ -241,10 +241,11 @@ export const chibiOut = (look: Look): 1 | -1 => (look.side === 'right' ? -1 : 1)
 // out for, the middle of the gap between the column and the panel); the
 // picture is laid out at min(100vh, aspect * 100vw) tall. (xiaoke-look.) Two
 // bounds hold it: the face keeps MARGIN clear of that panel (which is opaque),
-// and in a window much wider than tall (21:9, 32:9) the face moves out towards
-// the panel as far as needed for the painted square to reach the panel's edge,
-// or the window's when the panel is closed, so the plain edge colours never
-// show. The margin wins if the two ever cross (a window under about 270 px tall).
+// and in a window wider or flatter than the 1920 x 1031 px the paintings are
+// traced for, the face moves out towards the panel as far as needed for what is
+// painted to reach the panel's edge, or the window's when the panel is closed,
+// so the plain ground past it never shows. The margin wins if the two ever cross
+// (a window under about 270 px tall).
 // `out` px set by hand move it on from there with no bound at all: past the
 // window it is cut off, and where it leaves, paper shows (sceneSvg).
 export function faceShift(look: Look, layout: Layout, out = 0): string {
@@ -271,16 +272,15 @@ export function faceShift(look: Look, layout: Layout, out = 0): string {
   return `translateX(calc(max(min(50vw${plus(c)}, ${edge}), ${L + MARGIN}px) - ${k} * ${tall}${by}))`
 }
 
-// Where the picture spans in a window, in CSS px from its left edge, where its
-// painted square spans, and where her face is: the same sums as faceShift,
-// worked out for one size.
+// Where the picture spans in a window, in CSS px from its left edge, and where
+// her face is: the same sums as faceShift, worked out for one size.
 export function pictureSpan(
   look: Look,
   layout: Layout,
   width: number,
   height: number,
   out = 0,
-): { from: number; to: number; face: number; painted: { from: number; to: number } } {
+): { from: number; to: number; face: number } {
   const { left: L, right: R } = layout
   const tall = Math.min(height, look.aspect * width)
   const wide = tall / look.aspect
@@ -292,13 +292,13 @@ export function pictureSpan(
     const face = Math.min(Math.max(home, width - R - j * tall), width - R - MARGIN) + by
     const from = face - look.face.x * wide
 
-    return { from, to: from + wide, face, painted: { from, to: from + tall } }
+    return { from, to: from + wide, face }
   }
   const home = width / 2 + (L - R - TRANSCRIPT) / 2 - HOME.left
   const face = Math.max(Math.min(home, L + j * tall), L + MARGIN) + by
   const from = face - look.face.x * wide
 
-  return { from, to: from + wide, face, painted: { from: from + wide - tall, to: from + wide } }
+  return { from, to: from + wide, face }
 }
 
 // On a phone the painting is MOBILE_TALL of the screen's height tall, or as
@@ -440,9 +440,10 @@ const SOFT_EDGE = 96
 // The painting cut to its painted square: the plain edge colours that run on
 // past it under a panel fade into paper within SOFT_EDGE, and nothing is drawn
 // beyond. Moved in by hand from its edge, the painting leaves paper behind it
-// rather than a band of those colours; moved out to the window's edge, it is
-// whole up to that edge. (With no move the square reaches its panel or the
-// window, so this is only drawn for a move.)
+// rather than a band of those colours, though a look painted short of the
+// square's edge (reach) shows its ground up to there first; moved out to the
+// window's edge, it is whole up to that edge. (With no move what is painted
+// reaches its panel or the window, so this is only drawn for a move.)
 export function paintedOnly(look: Look, scene: string): string {
   const x = squareFrom(look)
   const { tall } = pictureBox(look)
