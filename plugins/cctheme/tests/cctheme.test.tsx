@@ -28,7 +28,7 @@ import {
   stillScene,
   type Pose,
 } from '../hooks/chibi'
-import { LOOKS, VEIL_ON, findLook, veilTint } from '../hooks/looks'
+import { LOOKS, VEIL_ON, findLook, veilTint, type Look } from '../hooks/looks'
 import { BEAT, bake, between, eased, framesOf, paced } from '../hooks/pace'
 import { checkColors } from '../hooks/make-colors.js'
 import { formatOffset, inDates, localMoment, parseOffset } from '../hooks/schedule'
@@ -167,16 +167,99 @@ test('shown still, a backdrop is written out again by the app, every tag in full
 })
 
 // The CSS px of a maximized window on the screens people use: 16:9 and 16:10 from 100% to 200% scaling,
-// MacBooks, 3:2, 4:3, 21:9, 32:9, and a monitor stood on its end.
+// MacBooks, 3:2, 4:3, 21:9, 32:9, 4K at 100%, and a monitor stood on its end.
 const SCREENS = [
   [1920, 1031], [1920, 1080], [1920, 1151], [2560, 1391], [1707, 1018], [1728, 1079], [1600, 900], [1536, 816],
   [1512, 944], [1470, 919], [1368, 864], [1366, 720], [1280, 672], [1600, 1151], [2560, 1031], [3440, 1391],
-  [5120, 1391], [1080, 1871],
+  [5120, 1391], [3840, 2111], [1080, 1871],
 ] as const
 // The face keeps this far inside her gap's edge on the panel's side (chibi.ts).
 const MARGIN = 100
 
-test('every look is one master; on any screen its painted square reaches the edge on its side, and her face keeps clear of the panel', () => {
+// The pictures' width in the px of their masters, and in the units their shapes are drawn in, two to a px.
+const MASTER = 1536
+const UNITS = 2 * MASTER
+
+// How far across each shape of a path spans, in units: the tracer writes M, m, l and z, and no other command.
+function spansOf(d: string): [number, number][] {
+  const spans: [number, number][] = []
+  let x = 0
+  let start = 0
+
+  for (const [, command = '', rest = ''] of d.matchAll(/([a-zA-Z])([^a-zA-Z]*)/g)) {
+    if (!'Mmlz'.includes(command)) {
+      throw new Error(`a path command the tracer has not written before: ${command}`)
+    }
+    if (command === 'z') {
+      x = start
+      continue
+    }
+    const numbers = (rest.match(/-?\d*\.?\d+/g) ?? []).map(Number)
+
+    for (let i = 0; i < numbers.length; i += 2) {
+      x = command === 'M' ? numbers[i]! : x + numbers[i]!
+      if (i === 0 && command !== 'l') {
+        start = x
+        spans.push([x, x])
+      }
+      const span = spans[spans.length - 1]!
+
+      span[0] = Math.min(span[0], x)
+      span[1] = Math.max(span[1], x)
+    }
+  }
+
+  return spans
+}
+
+// How far out a look's shapes go, towards the window's edge on its side: the farthest point of any but the ground, which
+// is as wide as the painted square or wider, as a fraction of the picture's width like Look.painted. The strip at the
+// master's own far edge (#ez) is drawn apart from them, and left out.
+function shapesEnd(look: Look): number {
+  const from = look.scene.indexOf('<g mask="url(#my)"><path ')
+  const to = look.scene.indexOf('<mask id="ez"', from)
+
+  expect([look.id, from > 0, to > from]).toEqual([look.id, true, true])
+  const shapes = [...look.scene.slice(from, to).matchAll(/ d="([^"]*)"/g)]
+    .flatMap(([, d = '']) => spansOf(d))
+    .filter(([left, right]) => right - left < 2 * 1024 - 8)
+
+  return (look.side === 'right' ? Math.max(...shapes.map(([, right]) => right)) : Math.min(...shapes.map(([left]) => left))) / UNITS
+}
+
+test('every look says how far out it is painted, just short of where its shapes are cut: past the cut there is only the ground', { timeoutMs: 30_000 }, () => {
+  // the tracer cuts the shapes 8 px of the master past the last a window it draws for shows, and its polish moves the
+  // corners at the cut a px or two either way. A number nearer the cut would let those ragged ends into the window, one
+  // past it the ground, and one farther in would push the painting out for nothing
+  const CUT = 8
+  const GIVE = 4
+  const wrong: string[] = []
+
+  for (const look of Object.values(LOOKS)) {
+    const out = look.side === 'right' ? 1 : -1
+    const end = shapesEnd(look)
+    const past = (end - look.painted) * out * MASTER
+    // or it is painted to the edge of its square, and the shapes are not cut but end there or past it
+    const square = look.side === 'right' ? look.aspect : 1 - look.aspect
+    const isWhole = Math.abs(look.painted - square) < 1e-6 && past >= 0
+    const fits = isWhole || Math.abs(past - CUT) <= GIVE
+
+    if (!fits) {
+      const inside = end - (out * CUT) / MASTER
+      const due = out > 0 ? Math.min(square, inside) : Math.max(square, inside)
+
+      wrong.push(`${look.id}: PAINTED is ${look.painted}, should be ${due.toFixed(4)}`)
+    }
+  }
+  // every scene that says nothing, or a number that does not fit, named with the number it should say
+  expect(wrong).toEqual([])
+})
+
+// Where a look's painting ends towards the window's edge on its side, for the span its picture has in a window. It is
+// worked out from the number the look gives and not asked of the code that places it, which may be wrong about it.
+const paintedTo = (look: Look, { from, to }: { from: number; to: number }) => from + look.painted * (to - from)
+
+test('every look is one master; on any screen what is painted of it reaches the edge on its side, and her face keeps clear of the panel', () => {
   for (const look of Object.values(LOOKS)) {
     expect(Math.abs(look.aspect - 1024 / 1536) < 0.001).toBe(true)
     // her face on her side of the master, the scenery on the other
@@ -192,15 +275,15 @@ test('every look is one master; on any screen its painted square reaches the edg
           // the column midway between the panels, and the room between it and each panel
           const column = { from: left + (width - left - right - 760) / 2, to: left + (width - left - right + 760) / 2 }
           if (look.side === 'right') {
-            // the painted square runs on under the panel, or to the window's edge: its plain edge colours never show
-            expect(span.painted.to >= width - right - 0.01).toBe(true)
+            // what is painted runs on under the panel, or to the window's edge: the plain ground past it never shows
+            expect(paintedTo(look, span) >= width - right - 0.01).toBe(true)
             // her face never under the panel, and in her gap whenever the gap has room for it
             expect(span.face <= width - right - MARGIN + 0.01).toBe(true)
             if (width - right - column.to >= MARGIN) {
               expect(span.face >= column.to).toBe(true)
             }
           } else {
-            expect(span.painted.from <= left + 0.01).toBe(true)
+            expect(paintedTo(look, span) <= left + 0.01).toBe(true)
             expect(span.face >= left + MARGIN - 0.01).toBe(true)
             if (column.from - left >= MARGIN) {
               expect(span.face <= column.from).toBe(true)
@@ -211,13 +294,101 @@ test('every look is one master; on any screen its painted square reaches the edg
     }
     // in the window the looks were laid out in (1920 px, both panels open then), with the panels closed as they are
     // taken to be now, her face is where it stood then: the middle of her gap. In a lower window it may move out, only
-    // as far as the painted square needs to reach the window's edge
+    // as far as what is painted needs to reach the window's edge
     const middle = look.side === 'right' ? 0.75 * 1920 + (215 - 3 * 264 + 760) / 4 : 0.25 * 1920 + (3 * 215 - 264 - 760) / 4
     expect(Math.abs(pictureSpan(look, closed, 1920, 1080).face - middle) < 0.01).toBe(true)
     const low = pictureSpan(look, closed, 1920, 1032)
     const out = (low.face - middle) * (look.side === 'right' ? 1 : -1)
-    const reaches = look.side === 'right' ? Math.abs(low.painted.to - 1920) < 0.01 : Math.abs(low.painted.from) < 0.01
+    const reaches = Math.abs(paintedTo(look, low) - (look.side === 'right' ? 1920 : 0)) < 0.01
     expect([look.id, out > -0.01, out < 0.01 || reaches]).toEqual([look.id, true, true])
+  }
+})
+
+// The px a translateX() of the Svg's comes to, by the window's size: its calc() worked out as a browser would.
+function pxOf(css: string): (width: number, height: number) => number {
+  type Px = (width: number, height: number) => number
+  const words = css.match(/[\d.]+(?:vw|vh|px)?|[a-zA-Z]+|[-+*(),]/g) ?? []
+  let at = 0
+  const value = (): Px => {
+    const word = words[at++]!
+
+    if (word === '-') {
+      const of = value()
+
+      return (w, h) => -of(w, h)
+    }
+    if (/^[a-z]/.test(word)) {
+      const list: Px[] = []
+
+      do {
+        at++
+        list.push(sum())
+      } while (words[at] === ',')
+      at++
+      const pick = word === 'min' ? Math.min : word === 'max' ? Math.max : (first: number) => first
+
+      return (w, h) => pick(...(list.map(of => of(w, h)) as [number]))
+    }
+    const number = parseFloat(word)
+
+    return word.endsWith('vw') ? w => (number * w) / 100 : word.endsWith('vh') ? (_, h) => (number * h) / 100 : () => number
+  }
+  const product = (): Px => {
+    let all = value()
+
+    while (words[at] === '*') {
+      at++
+      const [before, by] = [all, value()]
+
+      all = (w, h) => before(w, h) * by(w, h)
+    }
+
+    return all
+  }
+  const sum = (): Px => {
+    let all = product()
+
+    while (words[at] === '+' || words[at] === '-') {
+      const sign = words[at++] === '+' ? 1 : -1
+      const [before, more] = [all, product()]
+
+      all = (w, h) => before(w, h) + sign * more(w, h)
+    }
+
+    return all
+  }
+
+  return sum()
+}
+
+test('in a window of any size what is painted reaches the edge on its side, and the painting moves out no farther than that takes', { timeoutMs: 30_000 }, () => {
+  // plain ground shows when her face stands farther from the window's edge than the painting goes on past it, and for no
+  // other reason, whatever the screen: so she keeps her place where the painting covers that far, and else stands just
+  // where it does. (In a window under about 270 px tall her face's MARGIN comes first.)
+  for (const look of Object.values(LOOKS)) {
+    const isRight = look.side === 'right'
+    const shift = pxOf(faceShift(look, closed))
+    let bare = 0
+    let astray = 0
+    let apart = 0
+
+    for (let width = 440; width <= 7680; width += 80) {
+      for (let height = 280; height <= 4320; height += 80) {
+        const span = pictureSpan(look, closed, width, height)
+        const { from, to, face } = span
+        const place = width / 2 - 380 - (isRight ? HOME.right : HOME.left)
+        const stands = isRight ? width - face : face
+        const covers = Math.abs(paintedTo(look, span) - face)
+        // where the Svg's own words put the picture: at the window's edge on its side, moved by its transform
+        const drawn = (isRight ? width - (to - from) : 0) + shift(width, height)
+
+        bare = Math.max(bare, stands - covers)
+        astray = Math.max(astray, Math.abs(stands - Math.max(MARGIN, Math.min(place, covers))))
+        apart = Math.max(apart, Math.abs(drawn - from) / ((to - from) * look.aspect))
+      }
+    }
+    // the Svg's numbers are written to three decimals of the picture's height
+    expect([look.id, bare < 0.01, astray < 0.01, apart < 0.0015]).toEqual([look.id, true, true, true])
   }
 })
 
@@ -341,7 +512,7 @@ test('位置: a nudged painting moves as far as asked, cut off past the window, 
         const at = pictureSpan(look, layout, width, height)
         const moved = pictureSpan(look, layout, width, height, out)
         // the whole picture moves by the nudge, with no bound: past the window it is simply cut off
-        for (const edge of [moved.from - at.from, moved.to - at.to, moved.face - at.face, moved.painted.from - at.painted.from]) {
+        for (const edge of [moved.from - at.from, moved.to - at.to, moved.face - at.face]) {
           expect(Math.abs(edge - out * screen) < 1e-6).toBe(true)
         }
       }

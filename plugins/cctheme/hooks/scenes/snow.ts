@@ -5,3 +5,5 @@ export const SIDE = "right"
 // Face centre as fractions of the picture, and the picture's height over its width.
 export const FACE = { x: 0.37, y: 0.1999 }
 export const ASPECT = 0.6667
+// How far out it is painted, towards the window's edge on its side: a fraction of the picture's width, like the face's x.
+export const PAINTED = 0.6511

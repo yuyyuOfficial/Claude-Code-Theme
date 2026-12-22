@@ -25,8 +25,8 @@ import type { Spec, When } from './spec'
 // from extra-looks.ts.
 //
 // Every look is painted on one master, 1536x1024: its face is measured there,
-// and the picture is the whole master, so the scenery past her reaches the
-// window edge whatever the panels do.
+// and the picture is the size of the whole master, painted as far out as
+// `painted` says.
 //
 // `scene`, `args` and `unpainted` are worked out when first read (build).
 export type Look = {
@@ -48,6 +48,9 @@ export type Look = {
   side: 'left' | 'right'
   face: { x: number; y: number }
   aspect: number
+  // How far out it is painted, towards the edge it is pinned to (a fraction of its width, like face.x): past that
+  // there is only its ground, one plain fill (chibi.ts keeps that out of the window).
+  painted: number
   when: When
   args: ThemeSetArgs
   // why the app would not paint the palette, where it would not
@@ -321,6 +324,7 @@ function build(spec: Spec): Look {
     side: spec.scene.SIDE === 'left' ? 'left' : 'right',
     face: spec.scene.FACE,
     aspect: spec.scene.ASPECT,
+    painted: spec.scene.PAINTED,
     when: spec.when,
     get args() {
       return args()

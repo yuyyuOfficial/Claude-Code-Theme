@@ -19,6 +19,14 @@ export type SceneModule = {
   SIDE: string
   FACE: { x: number; y: number }
   ASPECT: number
+  // How far out the picture is painted, towards the window's edge on its SIDE, as a fraction of its width (like FACE.x).
+  // The tracer spends no characters on what no window it draws for would show, and the widest of those is 1920 x 1031
+  // px: it draws up to that window's edge, cuts its shapes some 8 px of the master further out, and past the cut there
+  // is only the ground, one plain fill. So this is where that window's edge lies on the picture, or the painted
+  // square's own edge (ASPECT, or 1 - ASPECT for a look on the left) where that comes first. The tracer does not write
+  // this one yet, so it is added to the file after it: the tests measure where the shapes are cut, and say what a scene
+  // should give here when it gives nothing or something else.
+  PAINTED: number
 }
 
 // When /cctheme auto may show a look.
