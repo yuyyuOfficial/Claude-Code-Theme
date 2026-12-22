@@ -10,7 +10,7 @@
       "name": "cctheme",
       "source": "./plugins/cctheme",
       "description": "25 Claude-chan paintings that follow the time of day and the season, with a chibi Claude who follows your session",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "category": "themes",
       "homepage": "https://github.com/yuyyuOfficial/Claude-Code-Theme"
     }

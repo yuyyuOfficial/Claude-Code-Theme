@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yuyyuOfficial/Claude-Code-Theme/releases"><img src="https://img.shields.io/badge/version-1.0.1-c2561f?style=flat" alt="Version 1.0.1"></a>
+  <a href="https://github.com/yuyyuOfficial/Claude-Code-Theme/releases"><img src="https://img.shields.io/badge/version-1.0.2-c2561f?style=flat" alt="Version 1.0.2"></a>
   <a href="#install"><img src="https://img.shields.io/badge/Claude%20Code-%E2%89%A5%202.1.326-d97757?style=flat" alt="Claude Code 2.1.326 or later"></a>
   <a href="https://github.com/yuyyuOfficial/Claude-Code-Theme/actions/workflows/ci.yml"><img src="https://github.com/yuyyuOfficial/Claude-Code-Theme/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-2f6fb0?style=flat" alt="Code: MIT"></a>
@@ -126,7 +126,7 @@ In the order auto mode walks through the day; a season in brackets means the loo
 **You need**
 
 - The Claude desktop app, in a local session on the **Code tab** (mods don't run in WSL or SSH sessions).
-- Its built-in Claude Code **2.1.326 or later** (type `/status` in the Code tab to see it). This release was tested on 2.1.326, 2.1.352 and 2.1.354.
+- Its built-in Claude Code **2.1.326 or later** (type `/status` in the Code tab to see it). This release was tested on 2.1.326, 2.1.354 and 2.1.355.
 - One theme mod at a time: the one set last wins.
 
 **Option 1: let Claude install it**
